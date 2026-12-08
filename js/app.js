@@ -413,6 +413,72 @@ function initChangePasswordPage() {
 }
 
 /* ==========================================================================
+   独自モーダルヘルパー（確認・結果通知）
+   ========================================================================== */
+function showCustomModal({ title, type = 'default', bodyHtml, confirmText = 'OK', cancelText = null }) {
+    return new Promise((resolve) => {
+        const existing = document.getElementById('customAppModal');
+        if (existing) existing.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'customAppModal';
+        overlay.className = 'custom-modal-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+
+        const headerClass = type === 'success' ? ' is-success' : type === 'error' ? ' is-error' : '';
+        const cancelBtnHtml = cancelText
+            ? `<button type="button" class="modal-btn modal-btn-cancel" id="modalCancelBtn">${cancelText}</button>`
+            : '';
+        const confirmBtnClass = cancelText ? 'modal-btn modal-btn-primary' : 'modal-btn modal-btn-ok';
+
+        overlay.innerHTML = `
+            <div class="custom-modal-box">
+                <div class="custom-modal-header${headerClass}">${title}</div>
+                <div class="custom-modal-body">${bodyHtml}</div>
+                <div class="custom-modal-footer">
+                    ${cancelBtnHtml}
+                    <button type="button" class="${confirmBtnClass}" id="modalConfirmBtn">${confirmText}</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+
+        const close = (result) => {
+            document.removeEventListener('keydown', onKeyDown);
+            overlay.remove();
+            resolve(result);
+        };
+
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') close(false);
+        };
+        document.addEventListener('keydown', onKeyDown);
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay && cancelText) close(false);
+        });
+
+        const cancelBtn = document.getElementById('modalCancelBtn');
+        if (cancelBtn) cancelBtn.addEventListener('click', () => close(false));
+
+        const confirmBtn = document.getElementById('modalConfirmBtn');
+        confirmBtn.addEventListener('click', () => close(true));
+        confirmBtn.focus();
+    });
+}
+
+function escapeHtml_(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+/* ==========================================================================
    4. ポイント利用 (use-point.html)
    ========================================================================== */
 function initUsePointPage() {
@@ -422,7 +488,6 @@ function initUsePointPage() {
     const submitBtn = document.getElementById('SubmitButton');
 
     const rawBenefits = getArrayFromSession('benefitslist');
-    // JSON保存時は2次元配列 [[id, name, cost, desc, notice], ...]、旧形式時は1次元配列のため正規化
     const benefitItems = Array.isArray(rawBenefits[0])
         ? rawBenefits
         : Array.from({ length: Math.floor(rawBenefits.length / 5) }, (_, i) => rawBenefits.slice(i * 5, i * 5 + 5));
@@ -464,43 +529,99 @@ function initUsePointPage() {
     submitBtn.addEventListener('click', async () => {
         const selectedValue = selectEl.value;
         if (!selectedValue || selectedValue === "選択してください") {
-            alert("利用項目を選択してください。");
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">利用項目を選択してください。</p>',
+                confirmText: '閉じる'
+            });
             selectEl.focus();
             return;
         }
 
-        const [itemId, cost] = selectedValue.split(',');
+        const [itemId, costStr] = selectedValue.split(',');
+        const cost = Number(costStr);
         const itemTitle = selectEl.options[selectEl.selectedIndex].text;
 
-        const confirmMsg =
-            `下記内容でポイント使用しますか？\n\n` +
-            `利用項目：${itemTitle}\n` +
-            `利用ポイント：${cost}\n\n` +
-            `※利用項目が抽選の場合、当選しなかった場合もポイントは消費されます。\n` +
-            `※一度利用したポイントは取り消しできません`;
-
-        if (!confirm(confirmMsg)) return;
-
         const userData = getUserDataFromSession();
+        const currentPoints = Number(String(userData.points ?? '0').replace(/,/g, ''));
+        const afterPoints = !isNaN(currentPoints) ? currentPoints - cost : null;
+        const afterPointsHtml = afterPoints !== null
+            ? `<div class="modal-summary-row">
+                   <span class="modal-summary-label">利用後の残りポイント</span>
+                   <span class="modal-summary-value">${afterPoints.toLocaleString()} pt</span>
+               </div>`
+            : '';
+
+        // 1. 利用確認モーダル
+        const isConfirmed = await showCustomModal({
+            title: 'ポイント利用の確認',
+            bodyHtml: `
+                <p style="margin:0;">下記の内容でポイントを使用しますか？</p>
+                <div class="modal-summary-card">
+                    <div class="modal-summary-row">
+                        <span class="modal-summary-label">利用項目</span>
+                        <span class="modal-summary-value">${escapeHtml_(itemTitle)}</span>
+                    </div>
+                    <div class="modal-summary-row">
+                        <span class="modal-summary-label">利用ポイント</span>
+                        <span class="modal-summary-value highlight">${cost.toLocaleString()} pt</span>
+                    </div>
+                    ${afterPointsHtml}
+                </div>
+                <ul class="modal-notes">
+                    <li>利用項目が抽選の場合、当選しなかった場合もポイントは消費されます。</li>
+                    <li>一度利用したポイントは取り消しできません。</li>
+                </ul>
+            `,
+            confirmText: '利用する',
+            cancelText: 'キャンセル'
+        });
+
+        if (!isConfirmed) return;
+
         const result = await postToGas({
             id: userData.id,
             pointList: itemId,
-            usePoints: cost,
+            usePoints: costStr,
             token: userData.token,
             valueFlag: VALUE_FLAG.USE_POINT
         });
 
         if (!result) return;
 
-        if (["SUCCESS", "ITEM_NOT_FOUND", "TIMEOUT", "SHORTAGE"].includes(result.status)) {
+        const isSuccess = result.status === "SUCCESS";
+        const shouldReload = ["SUCCESS", "ITEM_NOT_FOUND", "TIMEOUT", "SHORTAGE"].includes(result.status);
+
+        if (shouldReload) {
             if (result.points !== undefined) sessionStorage.setItem('points', String(result.points));
             if (Array.isArray(result.pointusageistory)) {
                 sessionStorage.setItem('pointusageistory', JSON.stringify(result.pointusageistory));
             }
-            alert(result.message);
+        }
+
+        // 2. 利用結果モーダル
+        const newBalanceHtml = (isSuccess && result.points !== undefined)
+            ? `<div class="modal-summary-card">
+                   <div class="modal-summary-row">
+                       <span class="modal-summary-label">現在の残りポイント</span>
+                       <span class="modal-summary-value highlight">${Number(result.points).toLocaleString()} pt</span>
+                   </div>
+               </div>`
+            : '';
+
+        await showCustomModal({
+            title: isSuccess ? 'ポイント利用完了' : 'お知らせ',
+            type: isSuccess ? 'success' : 'error',
+            bodyHtml: `
+                <p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message)}</p>
+                ${newBalanceHtml}
+            `,
+            confirmText: 'OK'
+        });
+
+        if (shouldReload) {
             window.location.reload();
-        } else {
-            alert(result.message);
         }
     });
 }
