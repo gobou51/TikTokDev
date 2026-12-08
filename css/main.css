@@ -1,0 +1,389 @@
+@charset "utf-8";
+
+body {
+    font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+    background-color: azure;
+    margin: 0;
+    padding: 0;
+    color: #333;
+    line-height: 1.6;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
+/* メインコンテナ */
+.site-main {
+    max-width: 92%;
+    width: 800px;
+    margin: 1em auto 2em;
+    padding: 1em;
+    box-sizing: border-box;
+    background-color: white;
+    border-top: solid 2px #404040;
+    border-bottom: solid 2px #404040;
+    text-align: left;
+}
+
+.site-main section {
+    margin-bottom: 2em;
+}
+
+.site-main section:last-child {
+    margin-bottom: 0;
+}
+
+.section-title {
+    font-size: 1.4em;
+    margin: 0;
+    color: #333;
+}
+
+.section-header-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+    border-bottom: 1px solid #eee;
+    padding-bottom: 10px;
+}
+
+/* ユーザーステータス */
+#userStatusArea {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    row-gap: 0.8em;
+    width: 100%;
+    padding: 0.5em;
+    box-sizing: border-box;
+}
+
+.button-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-basis: 100%;
+}
+
+.user-identification,
+.status-grid {
+    flex-basis: 100%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 0.8em;
+}
+
+.status-item {
+    font-weight: bold;
+    background-color: #f8f8f8;
+    padding: 0.8em;
+    margin: 0;
+    border-radius: 4px;
+    font-size: 0.95em;
+}
+
+.medal-area {
+    flex-basis: 100%;
+    padding: 0.8em 5px 0;
+}
+
+.medal-area img {
+    margin-right: 8px;
+    vertical-align: middle;
+}
+
+.subsection-title {
+    display: none;
+}
+
+/* ナビゲーション */
+#userActions {
+    margin: 1.5em 0 2em;
+    text-align: center;
+}
+
+.action-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    display: inline-flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.8em;
+}
+
+/* ボタン共通 */
+button,
+.action-button,
+.btn-submit,
+.btn-secondary,
+.btn-delete-message {
+    display: inline-block;
+    padding: 0.6em 1.5em;
+    font-size: 0.9em;
+    font-weight: 500;
+    line-height: 1.4;
+    text-align: center;
+    text-decoration: none;
+    vertical-align: middle;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    box-sizing: border-box;
+    transition: background-color 0.15s ease-in-out, border-color 0.15s ease-in-out;
+    white-space: nowrap;
+}
+
+button:disabled {
+    opacity: 0.65;
+    cursor: not-allowed;
+}
+
+.action-button {
+    color: #333;
+    background-color: #f0f0f0;
+    border-color: #bbb;
+    width: 15em;
+}
+
+.action-button:hover:not(:disabled) {
+    background-color: #e0e0e0;
+    border-color: #aaa;
+}
+
+.action-button.active {
+    background-color: #007bff;
+    border-color: #007bff;
+    color: #fff;
+    font-weight: bold;
+    opacity: 1;
+    cursor: default;
+}
+
+.btn-secondary {
+    color: #fff;
+    background-color: #5cb85c;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+.btn-secondary:hover:not(:disabled) {
+    background-color: #4cae4c;
+}
+
+#LogoutButton {
+    color: #fff;
+    background-color: #dc3545;
+    border-radius: 5px;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+}
+
+#LogoutButton:hover:not(:disabled) {
+    background-color: #c82333;
+}
+
+.btn-submit {
+    color: #fff;
+    background-color: #5cb85c;
+    border-color: #4cae4c;
+    width: 15em;
+    margin-top: 0.5em;
+}
+
+.btn-submit:hover:not(:disabled) {
+    background-color: #4cae4c;
+}
+
+.icon-power::before { content: '\22A0'; }
+.icon-refresh::before { content: '\21BB'; }
+
+/* フォーム */
+.form-group {
+    margin-bottom: 1.2em;
+}
+
+.form-group label {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 0.5em;
+}
+
+.form-control,
+.form-group input[type="text"],
+.form-group input[type="password"],
+textarea {
+    width: 100%;
+    padding: 0.6em 0.8em;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+    font-family: inherit;
+    font-size: 1em;
+}
+
+textarea {
+    resize: vertical;
+    min-height: 120px;
+}
+
+input:focus,
+textarea:focus,
+select:focus {
+    outline: none;
+    border-color: #007bff;
+    box-shadow: 0 0 0 0.2rem rgba(0, 123, 255, 0.25);
+}
+
+.form-actions {
+    text-align: center;
+    margin-top: 1.2em;
+}
+
+#whatIsThis {
+    font-weight: bold;
+    text-align: center;
+    white-space: pre-line;
+    margin-bottom: 0.8em;
+}
+
+#notice {
+    text-align: center;
+    font-size: small;
+    white-space: pre-line;
+    color: #666;
+}
+
+/* テーブル（履歴・メッセージ） */
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 20px;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.08);
+}
+
+th, td {
+    padding: 10px 12px;
+    text-align: center;
+    border-bottom: 1px solid #ddd;
+}
+
+th {
+    border-top: 2px solid #ddd;
+    background-color: #f8f8f8;
+    font-weight: bold;
+    font-size: 0.9em;
+}
+
+.status-利用処理中 { color: green; font-weight: bold; }
+.status-抽選中 { color: blue; font-weight: bold; }
+.status-利用済（当選） { color: red; font-weight: bold; }
+.status-引換済 { color: #d97706; font-weight: bold; }
+
+#pointuselist tr:hover {
+    background-color: #e0f7fa;
+}
+
+.message-header-row {
+    cursor: pointer;
+    transition: background-color 0.2s ease;
+}
+
+.message-header-row:hover {
+    background-color: #f0f8ff;
+}
+
+.message-header-row.active {
+    background-color: #e0f7fa;
+    font-weight: bold;
+}
+
+.message-content-row td {
+    background-color: #ffffff;
+    padding: 15px 20px;
+    text-align: left;
+    font-size: 0.95em;
+    line-height: 1.6;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.btn-delete-message {
+    background-color: #dc3545;
+    color: white;
+    padding: 5px 10px;
+    font-size: 0.85em;
+}
+
+.btn-delete-message:hover:not(:disabled) {
+    background-color: #c82333;
+}
+
+/* ローディング */
+#loading {
+    display: none;
+    position: fixed;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    text-align: center;
+    z-index: 9999;
+    background-color: rgba(255, 255, 255, 0.95);
+    padding: 20px 30px;
+    border-radius: 10px;
+    box-shadow: 0 0 15px rgba(0, 0, 0, 0.25);
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    margin: 0 auto 10px;
+    border: 5px solid #ccc;
+    border-top: 5px solid #333;
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* メンテナンス画面 */
+.maintenance-wrapper {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    min-height: 85vh;
+    padding: 20px;
+}
+
+.maintenance-container {
+    background-color: #fff;
+    padding: 30px 20px;
+    border-radius: 8px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+    max-width: 600px;
+    width: 90%;
+    text-align: center;
+    border-top: solid 2px #404040;
+    border-bottom: solid 2px #404040;
+}
+
+.maintenance-icon { font-size: 3.5rem; margin-bottom: 15px; }
+.maintenance-title { font-size: 1.8rem; margin: 0 0 15px; }
+.maintenance-message { font-size: 1rem; line-height: 1.7; margin-bottom: 20px; color: #555; }
+.maintenance-time { font-size: 0.95rem; color: #777; }
