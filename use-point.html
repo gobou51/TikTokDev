@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>リスナーページ｜ポイント利用</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+    <main class="site-main">
+        <div id="commonHeader"></div>
+        <section id="usePointSection" aria-labelledby="usePointHeading">
+            <div class="section-header-row">
+                <h2 id="usePointHeading" class="section-title">ポイント利用</h2>
+            </div>
+            <form id="usePointForm">
+                <div class="form-group">
+                    <select id="usePointList" name="point_item" class="form-control">
+                        <option value="選択してください" selected disabled>選択してください</option>
+                    </select>
+                </div>
+                <div id="itemDetailsArea">
+                    <div id="whatIsThis" class="item-description"></div>
+                    <div id="notice" class="item-notice"></div>
+                </div>
+                <div class="form-actions">
+                    <button type="button" id="SubmitButton" class="btn-submit">利用する</button>
+                </div>
+            </form>
+        </section>
+    </main>
+    <script src="js/app.js" defer></script>
+</body>
+</html>

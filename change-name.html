@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>リスナーページ｜名前変更</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+    <main class="site-main">
+        <div id="commonHeader"></div>
+        <section id="changeNameSection" aria-labelledby="changeNameHeading">
+            <div class="section-header-row">
+                <h2 id="changeNameHeading" class="section-title">名前変更</h2>
+            </div>
+            <form id="changeNameForm">
+                <div class="form-group">
+                    <input type="text" id="newNameInput" name="newName" autocomplete="off" placeholder="新しい名前を入力" required>
+                </div>
+                <div class="form-actions">
+                    <button type="button" id="SubmitButton" class="btn-submit">変更</button>
+                </div>
+            </form>
+        </section>
+    </main>
+    <script src="js/app.js" defer></script>
+</body>
+</html>

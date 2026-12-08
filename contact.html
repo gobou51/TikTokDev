@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <title>リスナーページ｜お問い合わせ</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="stylesheet" href="css/main.css">
+</head>
+<body>
+    <main class="site-main">
+        <div id="commonHeader"></div>
+        <section id="contactModule" aria-labelledby="contactModuleHeading">
+            <div class="section-header-row">
+                <h2 id="contactModuleHeading" class="section-title">お問い合わせ</h2>
+            </div>
+            <form id="contactForm">
+                <div class="form-group">
+                    <textarea id="messageInput" name="contact_message" rows="8" placeholder="お問い合わせ内容を入力" required></textarea>
+                </div>
+                <div class="form-actions">
+                    <button id="SubmitButton" class="btn-submit" type="button">送信</button>
+                </div>
+            </form>
+        </section>
+    </main>
+    <script src="js/app.js" defer></script>
+</body>
+</html>
