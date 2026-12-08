@@ -621,7 +621,14 @@ function initUsePointPage() {
         });
 
         if (shouldReload) {
-            window.location.reload();
+            if (result.points !== undefined) sessionStorage.setItem('points', String(result.points));
+            if (Array.isArray(result.pointusageistory)) {
+                sessionStorage.setItem('pointusageistory', JSON.stringify(result.pointusageistory));
+            }
+            // 最新の有効特典リストが返ってきた場合は sessionStorage を上書き（無効化された特典をプルダウンから除外）
+            if (Array.isArray(result.benefitslist)) {
+                sessionStorage.setItem('benefitslist', JSON.stringify(result.benefitslist));
+            }
         }
     });
 }
