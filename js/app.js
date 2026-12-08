@@ -304,7 +304,7 @@ function setupCommonEventListeners() {
 }
 
 /* ==========================================================================
-   1. お問い合わせ (contact.html)
+1. お問い合わせ (contact.html)
    ========================================================================== */
 function initContactPage() {
     const messageInput = document.getElementById('messageInput');
@@ -336,7 +336,7 @@ function initContactPage() {
 }
 
 /* ==========================================================================
-   2. 名前変更 (change-name.html)
+2. 名前変更 (change-name.html)
    ========================================================================== */
 function initChangeNamePage() {
     const form = document.getElementById('changeNameForm');
@@ -372,7 +372,7 @@ function initChangeNamePage() {
 }
 
 /* ==========================================================================
-   3. パスワード変更 (change-password.html)
+3. パスワード変更 (change-password.html)
    ========================================================================== */
 function initChangePasswordPage() {
     const newPassInput = document.getElementById('newPassInput');
@@ -479,7 +479,7 @@ function escapeHtml_(str) {
 }
 
 /* ==========================================================================
-   4. ポイント利用 (use-point.html)
+4. ポイント利用 (use-point.html)
    ========================================================================== */
 function initUsePointPage() {
     const selectEl = document.getElementById('usePointList');
@@ -594,9 +594,15 @@ function initUsePointPage() {
         const shouldReload = ["SUCCESS", "ITEM_NOT_FOUND", "TIMEOUT", "SHORTAGE"].includes(result.status);
 
         if (shouldReload) {
-            if (result.points !== undefined) sessionStorage.setItem('points', String(result.points));
+            if (result.points !== undefined) {
+                sessionStorage.setItem('points', String(result.points));
+            }
             if (Array.isArray(result.pointusageistory)) {
                 sessionStorage.setItem('pointusageistory', JSON.stringify(result.pointusageistory));
+            }
+            // 最新の有効特典リストが返ってきた場合は sessionStorage を上書き（無効化された特典をプルダウンから除外）
+            if (Array.isArray(result.benefitslist)) {
+                sessionStorage.setItem('benefitslist', JSON.stringify(result.benefitslist));
             }
         }
 
@@ -620,21 +626,15 @@ function initUsePointPage() {
             confirmText: 'OK'
         });
 
+        // OKボタン押下後に画面全体（ヘッダーのポイント残高・プルダウン等）を最新化
         if (shouldReload) {
-            if (result.points !== undefined) sessionStorage.setItem('points', String(result.points));
-            if (Array.isArray(result.pointusageistory)) {
-                sessionStorage.setItem('pointusageistory', JSON.stringify(result.pointusageistory));
-            }
-            // 最新の有効特典リストが返ってきた場合は sessionStorage を上書き（無効化された特典をプルダウンから除外）
-            if (Array.isArray(result.benefitslist)) {
-                sessionStorage.setItem('benefitslist', JSON.stringify(result.benefitslist));
-            }
+            window.location.reload();
         }
     });
 }
 
 /* ==========================================================================
-   5. ポイント利用履歴 (used-points.html)
+5. ポイント利用履歴 (used-points.html)
    ========================================================================== */
 function initUsedPointsPage() {
     const table = document.getElementById('pointuselist');
@@ -692,7 +692,7 @@ function initUsedPointsPage() {
 }
 
 /* ==========================================================================
-   6. メッセージ一覧 (message.html)
+6. メッセージ一覧 (message.html)
    ========================================================================== */
 function initMessagePage() {
     const table = document.getElementById('messagelist');
