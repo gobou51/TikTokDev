@@ -29,12 +29,16 @@ const NAV_ITEMS = [
     { id: 'goToUsedPointsPageButton', label: 'ポイント利用履歴', href: 'used-points.html' }
 ];
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     const userData = getUserDataFromSession();
 
-    // 未ログイン時はログイン画面へ強制リダイレクト
+    // 未ログイン時は独自モーダル表示後にログイン画面へ強制リダイレクト
     if (!userData.id || !userData.token) {
-        redirectToLogin('ログインしてください。');
+        await redirectToLogin('ログインが確認できませんでした。再度ログインしてください。', {
+            title: 'ログインが必要です',
+            type: 'error',
+            confirmText: 'ログイン画面へ'
+        });
         return;
     }
 
@@ -108,6 +112,12 @@ function setLoading(isLoading) {
     const loading = document.getElementById('loading');
     if (loading) loading.style.display = isLoading ? 'block' : 'none';
 
+    // ローディング中はメッセージ一覧のクリック・ホバー反応も一括無効化
+    const messageTable = document.getElementById('messagelist');
+    if (messageTable) {
+        messageTable.style.pointerEvents = isLoading ? 'none' : '';
+    }
+
     const currentFile = window.location.pathname.split('/').pop() || 'main.html';
     document.querySelectorAll('button, input, select, textarea').forEach(el => {
         const navItem = NAV_ITEMS.find(item => item.id === el.id);
@@ -119,9 +129,19 @@ function setLoading(isLoading) {
     });
 }
 
-function redirectToLogin(alertMessage) {
+/**
+ * 独自モーダルを表示してからセッションを破棄し、ログイン画面へ遷移する
+ */
+async function redirectToLogin(alertMessage, options = {}) {
     SESSION_STORAGE_KEYS.forEach(key => sessionStorage.removeItem(key));
-    if (alertMessage) alert(alertMessage);
+    if (alertMessage) {
+        await showCustomModal({
+            title: options.title || 'お知らせ',
+            type: options.type || 'error',
+            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(String(alertMessage))}</p>`,
+            confirmText: options.confirmText || 'OK'
+        });
+    }
     window.location.href = 'login.html';
 }
 
@@ -139,25 +159,47 @@ async function postToGas(payloadObj) {
         });
 
         if (!response.ok) {
-            redirectToLogin(`サーバー通信エラー(${response.status}): 再度ログインしてください。`);
+            setLoading(false);
+            await redirectToLogin(`サーバー通信エラー(${response.status}): 再度ログインしてください。`, {
+                title: '通信エラー',
+                type: 'error',
+                confirmText: 'ログイン画面へ'
+            });
             return null;
         }
 
         const result = await response.json();
 
         if (result.status === "MAINTENANCE") {
-            alert(result.message);
+            setLoading(false);
+            await showCustomModal({
+                title: 'メンテナンスのお知らせ',
+                type: 'error',
+                bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || '現在メンテナンス中です。')}</p>`,
+                confirmText: 'OK'
+            });
             window.location.href = 'maintenance.html';
             return null;
         }
         if (["TOKEN_ERROR", "ID_ERROR", "ID_NOT_FOUND"].includes(result.status)) {
-            redirectToLogin(result.message);
+            setLoading(false);
+            await redirectToLogin(result.message || 'セッションの有効期限が切れました。再度ログインしてください。', {
+                title: '認証エラー',
+                type: 'error',
+                confirmText: 'ログイン画面へ'
+            });
             return null;
         }
         return result;
 
     } catch (error) {
-        alert("通信中にエラーが発生しました。しばらくしてから再度お試しください。");
+        setLoading(false);
+        await showCustomModal({
+            title: '通信エラー',
+            type: 'error',
+            bodyHtml: '<p style="margin:0;">通信中にエラーが発生しました。しばらくしてから再度お試しください。</p>',
+            confirmText: '閉じる'
+        });
         return null;
     } finally {
         setLoading(false);
@@ -295,7 +337,12 @@ function setupCommonEventListeners() {
                 saveSessionData(result.data);
                 window.location.reload();
             } else {
-                alert(result.message || "ユーザーデータが取得できませんでした。");
+                await showCustomModal({
+                    title: 'お知らせ',
+                    type: 'error',
+                    bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'ユーザーデータが取得できませんでした。')}</p>`,
+                    confirmText: '閉じる'
+                });
             }
         });
     }
@@ -324,7 +371,12 @@ function initContactPage() {
     submitBtn.addEventListener('click', async () => {
         const content = messageInput.value.trim();
         if (!content) {
-            alert('内容を入力してください。');
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">内容を入力してください。</p>',
+                confirmText: '閉じる'
+            });
             messageInput.focus();
             return;
         }
@@ -339,10 +391,16 @@ function initContactPage() {
         });
 
         if (!result) return;
-        alert(result.message);
-        if (result.status === "SUCCESS") {
+        const isSuccess = result.status === "SUCCESS";
+        if (isSuccess) {
             messageInput.value = "";
         }
+        await showCustomModal({
+            title: isSuccess ? '送信完了' : 'お知らせ',
+            type: isSuccess ? 'success' : 'error',
+            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || (isSuccess ? 'お問い合わせを送信しました。' : '送信に失敗しました。'))}</p>`,
+            confirmText: 'OK'
+        });
     });
 }
 
@@ -352,12 +410,19 @@ function initContactPage() {
 function initChangeNamePage() {
     const form = document.getElementById('changeNameForm');
     const nameInput = document.getElementById('newNameInput');
-    const submitBtn = document.getElementById('SubmitButton');
+    if (!form || !nameInput) return;
 
-    const handleNameChange = async () => {
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
         const newName = nameInput.value.trim();
         if (!newName) {
-            alert('新しい名前を入力してください。');
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">新しい名前を入力してください。</p>',
+                confirmText: '閉じる'
+            });
             nameInput.focus();
             return;
         }
@@ -371,43 +436,60 @@ function initChangeNamePage() {
         });
 
         if (!result) return;
-        alert(result.message);
-        if (result.status === "SUCCESS") {
+        const isSuccess = result.status === "SUCCESS";
+        if (isSuccess) {
             sessionStorage.setItem('name', result.name);
+        }
+        await showCustomModal({
+            title: isSuccess ? '名前変更完了' : 'お知らせ',
+            type: isSuccess ? 'success' : 'error',
+            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || (isSuccess ? '名前を変更しました。' : '名前の変更に失敗しました。'))}</p>`,
+            confirmText: 'OK'
+        });
+        if (isSuccess) {
             window.location.reload();
         }
-    };
-
-    form.addEventListener('submit', (e) => { e.preventDefault(); handleNameChange(); });
-    submitBtn.addEventListener('click', handleNameChange);
+    });
 }
 
 /* ==========================================================================
 3. パスワード変更 (change-password.html)
    ========================================================================== */
 function initChangePasswordPage() {
+    const form = document.getElementById('changePasswordForm');
     const newPassInput = document.getElementById('newPassInput');
     const confirmInput = document.getElementById('confirmNewPass');
-    const submitBtn = document.getElementById('SubmitButton');
+    if (!form || !newPassInput || !confirmInput) return;
 
-    submitBtn.addEventListener('click', async () => {
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
         const newPass = newPassInput.value;
         const confirmPass = confirmInput.value;
 
         if (newPass.length < MIN_PASSWORD_LENGTH) {
-            alert(`新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上にしてください。`);
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: `<p style="margin:0;">新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上にしてください。</p>`,
+                confirmText: '閉じる'
+            });
             newPassInput.focus();
             return;
         }
         if (newPass !== confirmPass) {
-            alert('新しいパスワードと確認用のパスワードが一致しません。');
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">新しいパスワードと確認用のパスワードが一致しません。</p>',
+                confirmText: '閉じる'
+            });
             confirmInput.value = "";
             confirmInput.focus();
             return;
         }
 
         const userData = getUserDataFromSession();
-        // 送信前にフロント側でSHA-256ハッシュ化
         const hashedNewPass = await hashPasswordClient_(newPass);
 
         const result = await postToGas({
@@ -419,9 +501,21 @@ function initChangePasswordPage() {
 
         if (!result) return;
         if (result.status === "SUCCESS") {
-            redirectToLogin(result.message);
+            await redirectToLogin(
+                result.message || 'パスワードを変更しました。新しいパスワードで再度ログインしてください。',
+                {
+                    title: 'パスワード変更完了',
+                    type: 'success',
+                    confirmText: 'ログイン画面へ'
+                }
+            );
         } else {
-            alert(result.message);
+            await showCustomModal({
+                title: 'お知らせ',
+                type: 'error',
+                bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'パスワードの変更に失敗しました。')}</p>`,
+                confirmText: '閉じる'
+            });
         }
     });
 }
@@ -429,7 +523,15 @@ function initChangePasswordPage() {
 /* ==========================================================================
    独自モーダルヘルパー（確認・結果通知）
    ========================================================================== */
-function showCustomModal({ title, type = 'default', bodyHtml, confirmText = 'OK', cancelText = null }) {
+function showCustomModal({
+    title,
+    type = 'default',
+    bodyHtml,
+    confirmText = 'OK',
+    cancelText = null,
+    wide = false,
+    danger = false
+}) {
     return new Promise((resolve) => {
         const existing = document.getElementById('customAppModal');
         if (existing) existing.remove();
@@ -440,14 +542,17 @@ function showCustomModal({ title, type = 'default', bodyHtml, confirmText = 'OK'
         overlay.setAttribute('role', 'dialog');
         overlay.setAttribute('aria-modal', 'true');
 
+        const boxClass = wide ? 'custom-modal-box is-wide' : 'custom-modal-box';
         const headerClass = type === 'success' ? ' is-success' : type === 'error' ? ' is-error' : '';
         const cancelBtnHtml = cancelText
             ? `<button type="button" class="modal-btn modal-btn-cancel" id="modalCancelBtn">${cancelText}</button>`
             : '';
-        const confirmBtnClass = cancelText ? 'modal-btn modal-btn-primary' : 'modal-btn modal-btn-ok';
+        const confirmBtnClass = danger
+            ? 'modal-btn modal-btn-danger'
+            : (cancelText ? 'modal-btn modal-btn-primary' : 'modal-btn modal-btn-ok');
 
         overlay.innerHTML = `
-            <div class="custom-modal-box">
+            <div class="${boxClass}">
                 <div class="custom-modal-header${headerClass}">${title}</div>
                 <div class="custom-modal-body">${bodyHtml}</div>
                 <div class="custom-modal-footer">
@@ -501,10 +606,25 @@ function initUsePointPage() {
     const noticeEl = document.getElementById('notice');
     const submitBtn = document.getElementById('SubmitButton');
 
+    // 残枠表示用の要素を詳細エリアの先頭に自動生成（HTML変更不要）
+    const detailsArea = document.getElementById('itemDetailsArea');
+    let remainingEl = document.getElementById('remainingSlots');
+    if (!remainingEl && detailsArea) {
+        remainingEl = document.createElement('div');
+        remainingEl.id = 'remainingSlots';
+        remainingEl.className = 'item-remaining';
+        remainingEl.style.display = 'none';
+        remainingEl.style.fontWeight = 'bold';
+        remainingEl.style.color = '#d9534f';
+        remainingEl.style.marginBottom = '8px';
+        detailsArea.insertBefore(remainingEl, detailsArea.firstChild);
+    }
+
     const rawBenefits = getArrayFromSession('benefitslist');
+    // 6要素配列（残枠付き）・旧5要素配列のどちらでも正しく扱えるように正規化
     const benefitItems = Array.isArray(rawBenefits[0])
         ? rawBenefits
-        : Array.from({ length: Math.floor(rawBenefits.length / 5) }, (_, i) => rawBenefits.slice(i * 5, i * 5 + 5));
+        : Array.from({ length: Math.floor(rawBenefits.length / 6) }, (_, i) => rawBenefits.slice(i * 6, i * 6 + 6));
 
     while (selectEl.options.length > 1) {
         selectEl.remove(1);
@@ -514,8 +634,11 @@ function initUsePointPage() {
         benefitItems.forEach(item => {
             if (item[0] && item[1] && item[2] !== undefined && !isNaN(Number(item[2]))) {
                 const option = document.createElement('option');
+                const remaining = item[5] !== undefined ? String(item[5]).trim() : '';
                 option.value = `${item[0]},${item[2]}`;
-                option.textContent = item[1];
+                option.textContent = remaining !== ''
+                    ? `${item[1]}（残り ${remaining} 枠）`
+                    : item[1];
                 selectEl.appendChild(option);
             }
         });
@@ -529,12 +652,21 @@ function initUsePointPage() {
     }
 
     selectEl.addEventListener('change', (event) => {
+        if (remainingEl) {
+            remainingEl.textContent = "";
+            remainingEl.style.display = 'none';
+        }
         descEl.textContent = "";
         noticeEl.textContent = "";
 
         const selectedId = event.target.value.split(',')[0];
         const found = benefitItems.find(item => String(item[0]) === String(selectedId));
         if (found) {
+            const remaining = found[5] !== undefined ? String(found[5]).trim() : '';
+            if (remainingEl && remaining !== '') {
+                remainingEl.textContent = `※先着特典：残りあと ${remaining} 枠`;
+                remainingEl.style.display = 'block';
+            }
             descEl.textContent = found[3] ? String(found[3]) : "詳細情報が不足しています。";
             noticeEl.textContent = found[4] ? String(found[4]) : "";
         }
@@ -555,11 +687,21 @@ function initUsePointPage() {
 
         const [itemId, costStr] = selectedValue.split(',');
         const cost = Number(costStr);
-        const itemTitle = selectEl.options[selectEl.selectedIndex].text;
+        const foundItem = benefitItems.find(item => String(item[0]) === String(itemId));
+        const itemTitle = foundItem ? String(foundItem[1]) : selectEl.options[selectEl.selectedIndex].text;
+        const remaining = (foundItem && foundItem[5] !== undefined) ? String(foundItem[5]).trim() : '';
 
         const userData = getUserDataFromSession();
         const currentPoints = Number(String(userData.points ?? '0').replace(/,/g, ''));
         const afterPoints = !isNaN(currentPoints) ? currentPoints - cost : null;
+
+        const remainingRowHtml = remaining !== ''
+            ? `<div class="modal-summary-row">
+                   <span class="modal-summary-label">現在の残り枠数</span>
+                   <span class="modal-summary-value highlight">あと ${escapeHtml_(remaining)} 枠</span>
+               </div>`
+            : '';
+
         const afterPointsHtml = afterPoints !== null
             ? `<div class="modal-summary-row">
                    <span class="modal-summary-label">利用後の残りポイント</span>
@@ -577,6 +719,7 @@ function initUsePointPage() {
                         <span class="modal-summary-label">利用項目</span>
                         <span class="modal-summary-value">${escapeHtml_(itemTitle)}</span>
                     </div>
+                    ${remainingRowHtml}
                     <div class="modal-summary-row">
                         <span class="modal-summary-label">利用ポイント</span>
                         <span class="modal-summary-value highlight">${cost.toLocaleString()} pt</span>
@@ -614,7 +757,6 @@ function initUsePointPage() {
             if (Array.isArray(result.pointusageistory)) {
                 sessionStorage.setItem('pointusageistory', JSON.stringify(result.pointusageistory));
             }
-            // 最新の有効特典リストが返ってきた場合は sessionStorage を上書き（無効化された特典をプルダウンから除外）
             if (Array.isArray(result.benefitslist)) {
                 sessionStorage.setItem('benefitslist', JSON.stringify(result.benefitslist));
             }
@@ -640,7 +782,6 @@ function initUsePointPage() {
             confirmText: 'OK'
         });
 
-        // OKボタン押下後に画面全体（ヘッダーのポイント残高・プルダウン等）を最新化
         if (shouldReload) {
             window.location.reload();
         }
@@ -652,7 +793,7 @@ function initUsePointPage() {
    ========================================================================== */
 function initUsedPointsPage() {
     const table = document.getElementById('pointuselist');
-    const refreshHistoryBtn = document.getElementById('refreshPointHistoryButton');
+    if (!table) return;
 
     const flatHistory = getArrayFromSession('pointusageistory');
     const rows = [];
@@ -681,28 +822,6 @@ function initUsedPointsPage() {
         cell.textContent = "ポイント利用履歴はありません。";
         cell.style.padding = "12px";
     }
-
-    if (refreshHistoryBtn) {
-        refreshHistoryBtn.addEventListener('click', async () => {
-            const userData = getUserDataFromSession();
-            const result = await postToGas({
-                id: userData.id,
-                token: userData.token,
-                valueFlag: VALUE_FLAG.USED_POINT_LIST
-            });
-            if (!result) return;
-
-            if (result.status === "SUCCESS") {
-                if (Array.isArray(result.pointusageistory)) {
-                    sessionStorage.setItem('pointusageistory', JSON.stringify(result.pointusageistory));
-                }
-                alert(result.message);
-                window.location.reload();
-            } else {
-                alert(result.message);
-            }
-        });
-    }
 }
 
 /* ==========================================================================
@@ -710,94 +829,183 @@ function initUsedPointsPage() {
    ========================================================================== */
 function initMessagePage() {
     const table = document.getElementById('messagelist');
-    const flatMessages = getArrayFromSession('messagelist');
-    const messages = [];
-
-    for (let i = 0; i < flatMessages.length; i += 5) {
-        if (flatMessages.slice(i, i + 5).length === 5) {
-            messages.push(flatMessages.slice(i, i + 5));
-        }
-    }
-
-    while (table.rows.length > 1) {
-        table.deleteRow(1);
-    }
-
-    if (messages.length === 0) {
-        const cell = table.insertRow(-1).insertCell(0);
-        cell.colSpan = 4;
-        cell.textContent = "現在、新しいメッセージはありません。";
-        cell.style.padding = "12px";
-        return;
-    }
+    if (!table) return;
 
     const userData = getUserDataFromSession();
+    const sentReadIds = new Set();
+    let isDeleting = false;
 
-    messages.forEach(([msgId, date, category, title, content]) => {
-        const mainRow = table.insertRow(-1);
-        mainRow.classList.add('message-header-row');
+    // ローディング表示中・削除中・モーダル表示中か判定
+    const isAppBusy = () => {
+        if (isDeleting) return true;
 
-        mainRow.insertCell(0).textContent = date || '';
-        mainRow.insertCell(1).textContent = category || '';
-        mainRow.insertCell(2).textContent = title || '';
+        const loading = document.getElementById('loading');
+        if (loading && window.getComputedStyle(loading).display !== 'none') {
+            return true;
+        }
 
-        const deleteBtn = document.createElement('button');
-        deleteBtn.type = 'button';
-        deleteBtn.textContent = '削除';
-        deleteBtn.classList.add('btn-delete-message');
-        deleteBtn.addEventListener('click', async (e) => {
-            e.stopPropagation();
-            if (!confirm("このメッセージを削除してもよろしいですか？")) return;
+        return Boolean(document.getElementById('customAppModal'));
+    };
 
-            const result = await postToGas({
-                userName: userData.name,
-                id: userData.id,
-                rowNumber: msgId,
-                token: userData.token,
-                valueFlag: VALUE_FLAG.DELETE_MESSAGE
-            });
-            if (!result) return;
+    // 一覧テーブル描画
+    const renderMessageTable = () => {
+        const flatMessages = getArrayFromSession('messagelist');
+        const messages = [];
 
-            if (result.status === "SUCCESS") {
-                if (Array.isArray(result.messagelist)) {
-                    sessionStorage.setItem('messagelist', JSON.stringify(result.messagelist));
-                }
-                alert(result.message);
-                window.location.reload();
-            } else {
-                alert(result.message);
+        for (let i = 0; i < flatMessages.length; i += 5) {
+            if (flatMessages.slice(i, i + 5).length === 5) {
+                messages.push(flatMessages.slice(i, i + 5));
             }
-        });
-        mainRow.insertCell(3).appendChild(deleteBtn);
+        }
 
-        // 詳細行（XSS対策のため textContent で安全にテキスト挿入）
-        const contentRow = table.insertRow(-1);
-        contentRow.classList.add('message-content-row');
-        contentRow.style.display = 'none';
-        const contentCell = contentRow.insertCell(0);
-        contentCell.colSpan = 4;
-        contentCell.textContent = String(content || '');
+        while (table.rows.length > 1) {
+            table.deleteRow(1);
+        }
 
-        let isReadSent = false;
-        mainRow.addEventListener('click', () => {
-            const isHidden = contentRow.style.display === 'none';
-            contentRow.style.display = isHidden ? 'table-row' : 'none';
-            mainRow.classList.toggle('active', isHidden);
+        if (messages.length === 0) {
+            const cell = table.insertRow(-1).insertCell(0);
+            cell.colSpan = 4;
+            cell.textContent = "現在、新しいメッセージはありません。";
+            cell.style.padding = "12px";
+            cell.style.textAlign = "center";
+            return;
+        }
 
-            if (isHidden && !isReadSent) {
-                isReadSent = true;
-                fetch(API_URL, {
-                    method: "POST",
-                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                    body: new URLSearchParams({
+        messages.forEach(([msgId, date, category, title, content]) => {
+            const mainRow = table.insertRow(-1);
+            mainRow.classList.add('message-header-row');
+
+            mainRow.insertCell(0).textContent = date || '';
+            mainRow.insertCell(1).textContent = category || '';
+            mainRow.insertCell(2).textContent = title || '';
+
+            // 削除ボタン（スタイル・ホバー色は main.css の .btn-delete-message に統一）
+            const deleteBtn = document.createElement('button');
+            deleteBtn.type = 'button';
+            deleteBtn.textContent = '削除';
+            deleteBtn.classList.add('btn-delete-message');
+
+            deleteBtn.addEventListener('click', async (e) => {
+                e.stopPropagation();
+                if (isAppBusy()) return;
+
+                const isConfirmed = await showCustomModal({
+                    title: 'メッセージ削除の確認',
+                    bodyHtml: `
+                        <p style="margin:0;">このメッセージを削除してもよろしいですか？</p>
+                        <div class="modal-summary-card">
+                            <div class="modal-summary-row">
+                                <span class="modal-summary-label">日付</span>
+                                <span class="modal-summary-value">${escapeHtml_(String(date || ''))}</span>
+                            </div>
+                            <div class="modal-summary-row">
+                                <span class="modal-summary-label">カテゴリ</span>
+                                <span class="modal-summary-value">${escapeHtml_(String(category || ''))}</span>
+                            </div>
+                            <div class="modal-summary-row">
+                                <span class="modal-summary-label">タイトル</span>
+                                <span class="modal-summary-value highlight">${escapeHtml_(String(title || '（無題）'))}</span>
+                            </div>
+                        </div>
+                        <ul class="modal-notes">
+                            <li>一度削除したメッセージは元に戻せません。</li>
+                        </ul>
+                    `,
+                    confirmText: '削除する',
+                    cancelText: 'キャンセル',
+                    wide: true,
+                    danger: true
+                });
+
+                if (!isConfirmed || isAppBusy()) return;
+
+                isDeleting = true;
+                table.style.pointerEvents = 'none';
+                table.querySelectorAll('.btn-delete-message').forEach(btn => { btn.disabled = true; });
+
+                try {
+                    const result = await postToGas({
                         userName: userData.name,
                         id: userData.id,
                         rowNumber: msgId,
                         token: userData.token,
-                        valueFlag: VALUE_FLAG.READ_MESSAGE
-                    })
-                }).catch(() => {});
-            }
+                        valueFlag: VALUE_FLAG.DELETE_MESSAGE
+                    });
+
+                    if (!result) return;
+
+                    if (result.status === "SUCCESS") {
+                        if (Array.isArray(result.messagelist)) {
+                            sessionStorage.setItem('messagelist', JSON.stringify(result.messagelist));
+                            renderMessageTable();
+                        }
+                        await showCustomModal({
+                            title: '削除完了',
+                            type: 'success',
+                            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'メッセージを削除しました。')}</p>`,
+                            confirmText: 'OK',
+                            wide: true
+                        });
+                        if (!Array.isArray(result.messagelist)) {
+                            window.location.reload();
+                        }
+                    } else {
+                        await showCustomModal({
+                            title: 'お知らせ',
+                            type: 'error',
+                            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || '削除に失敗しました。')}</p>`,
+                            confirmText: '閉じる',
+                            wide: true
+                        });
+                    }
+                } finally {
+                    isDeleting = false;
+                    table.style.pointerEvents = '';
+                    table.querySelectorAll('.btn-delete-message').forEach(btn => { btn.disabled = false; });
+                }
+            });
+            mainRow.insertCell(3).appendChild(deleteBtn);
+
+            // 行全体クリックで本文モーダル表示＆ローディングなしでバックグラウンド既読送信
+            mainRow.addEventListener('click', () => {
+                if (isAppBusy()) return;
+
+                if (!sentReadIds.has(String(msgId))) {
+                    sentReadIds.add(String(msgId));
+                    fetch(API_URL, {
+                        method: "POST",
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({
+                            userName: userData.name,
+                            id: userData.id,
+                            rowNumber: msgId,
+                            token: userData.token,
+                            valueFlag: VALUE_FLAG.READ_MESSAGE
+                        })
+                    }).catch(() => {});
+                }
+
+                showCustomModal({
+                    title: title || 'メッセージ詳細',
+                    bodyHtml: `
+                        <div class="modal-summary-card">
+                            <div class="modal-summary-row">
+                                <span class="modal-summary-label">日付</span>
+                                <span class="modal-summary-value">${escapeHtml_(String(date || ''))}</span>
+                            </div>
+                            <div class="modal-summary-row">
+                                <span class="modal-summary-label">カテゴリ</span>
+                                <span class="modal-summary-value">${escapeHtml_(String(category || ''))}</span>
+                            </div>
+                        </div>
+                        <div class="modal-message-body">${escapeHtml_(String(content || ''))}</div>
+                    `,
+                    confirmText: '閉じる',
+                    wide: true
+                });
+            });
         });
-    });
+    };
+
+    renderMessageTable();
 }

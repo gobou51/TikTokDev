@@ -8,7 +8,7 @@ const SESSION_STORAGE_KEYS = [
 const ARRAY_STORAGE_KEYS = ['medal', 'benefitslist', 'pointusageistory', 'messagelist'];
 const MIN_PASSWORD_LENGTH = 8;
 
-document.addEventListener('DOMContentLoaded', () => {
+document.addEventListener('DOMContentLoaded', async () => {
     // 1. トップページ (index.html) の初期化
     if (document.getElementById('mainNavigation')) {
         initIndexPage();
@@ -19,7 +19,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
     // 3. 初回パスワード変更ページ (first-password.html) の初期化
     if (document.getElementById('firstPasswordForm')) {
-        initFirstPasswordPage();
+        await initFirstPasswordPage();
     }
 });
 
@@ -52,10 +52,86 @@ function saveSessionData(dataObj) {
     });
 }
 
-function clearSessionAndRedirect(message) {
+/**
+ * 独自モーダルを表示してからセッションを破棄し、ログイン画面へ遷移する
+ */
+async function clearSessionAndRedirect(message, options = {}) {
     SESSION_STORAGE_KEYS.forEach(key => sessionStorage.removeItem(key));
-    if (message) alert(message);
+    if (message) {
+        await showCustomModal({
+            title: options.title || 'お知らせ',
+            type: options.type || 'error',
+            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(String(message))}</p>`,
+            confirmText: options.confirmText || 'OK'
+        });
+    }
     window.location.href = 'login.html';
+}
+
+/* ==========================================================================
+   独自モーダルヘルパー（app.js と同一仕様）
+   ========================================================================== */
+function showCustomModal({ title, type = 'default', bodyHtml, confirmText = 'OK', cancelText = null }) {
+    return new Promise((resolve) => {
+        const existing = document.getElementById('customAppModal');
+        if (existing) existing.remove();
+
+        const overlay = document.createElement('div');
+        overlay.id = 'customAppModal';
+        overlay.className = 'custom-modal-overlay';
+        overlay.setAttribute('role', 'dialog');
+        overlay.setAttribute('aria-modal', 'true');
+
+        const headerClass = type === 'success' ? ' is-success' : type === 'error' ? ' is-error' : '';
+        const cancelBtnHtml = cancelText
+            ? `<button type="button" class="modal-btn modal-btn-cancel" id="modalCancelBtn">${cancelText}</button>`
+            : '';
+        const confirmBtnClass = cancelText ? 'modal-btn modal-btn-primary' : 'modal-btn modal-btn-ok';
+
+        overlay.innerHTML = `
+            <div class="custom-modal-box">
+                <div class="custom-modal-header${headerClass}">${title}</div>
+                <div class="custom-modal-body">${bodyHtml}</div>
+                <div class="custom-modal-footer">
+                    ${cancelBtnHtml}
+                    <button type="button" class="${confirmBtnClass}" id="modalConfirmBtn">${confirmText}</button>
+                </div>
+            </div>
+        `;
+
+        document.body.appendChild(overlay);
+
+        const close = (result) => {
+            document.removeEventListener('keydown', onKeyDown);
+            overlay.remove();
+            resolve(result);
+        };
+
+        const onKeyDown = (e) => {
+            if (e.key === 'Escape') close(false);
+        };
+        document.addEventListener('keydown', onKeyDown);
+
+        overlay.addEventListener('click', (e) => {
+            if (e.target === overlay && cancelText) close(false);
+        });
+
+        const cancelBtn = document.getElementById('modalCancelBtn');
+        if (cancelBtn) cancelBtn.addEventListener('click', () => close(false));
+
+        const confirmBtn = document.getElementById('modalConfirmBtn');
+        confirmBtn.addEventListener('click', () => close(true));
+        confirmBtn.focus();
+    });
+}
+
+function escapeHtml_(str) {
+    return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
 }
 
 /* ==========================================================================
@@ -66,8 +142,18 @@ function initIndexPage() {
         Superfan_Terms: () => window.open('https://www.tiktok.com/live/monetization/fan-club/anchor/sub-announcement-ls?lang=ja-JP', '_blank'),
         Login:          () => { window.location.href = 'login.html'; },
         HomePage:       () => { window.location.href = 'https://sites.google.com/view/gobou-tiktok/%E3%83%9B%E3%83%BC%E3%83%A0'; },
-        GifterLevel:    () => alert('準備中です！'),
-        HeartMeLevel:   () => alert('準備中です！'),
+        GifterLevel:    () => showCustomModal({
+            title: 'お知らせ',
+            type: 'default',
+            bodyHtml: '<p style="margin:0;">準備中です！</p>',
+            confirmText: '閉じる'
+        }),
+        HeartMeLevel:   () => showCustomModal({
+            title: 'お知らせ',
+            type: 'default',
+            bodyHtml: '<p style="margin:0;">準備中です！</p>',
+            confirmText: '閉じる'
+        }),
         Terms:          () => { window.location.href = 'terms.html'; }
     };
 
@@ -88,6 +174,11 @@ function initLoginPage() {
     const goTopBtn = document.getElementById('GoTopButton');
     const loading = document.getElementById('loading');
 
+    const setFormDisabled = (disabled) => {
+        if (loading) loading.style.display = disabled ? 'block' : 'none';
+        [idInput, passInput, loginBtn, goTopBtn].forEach(el => { if (el) el.disabled = disabled; });
+    };
+
     if (goTopBtn) {
         goTopBtn.addEventListener('click', () => {
             window.location.href = 'index.html';
@@ -101,13 +192,17 @@ function initLoginPage() {
         const rawPassWord = passInput.value.trim();
 
         if (!userID || !rawPassWord) {
-            alert('TikTokIDとパスワードを入力してください。');
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">TikTokIDとパスワードを入力してください。</p>',
+                confirmText: '閉じる'
+            });
             (!userID ? idInput : passInput).focus();
             return;
         }
 
-        if (loading) loading.style.display = 'block';
-        [idInput, passInput, loginBtn, goTopBtn].forEach(el => { if (el) el.disabled = true; });
+        setFormDisabled(true);
 
         try {
             // 送信前にフロント側でSHA-256ハッシュ化
@@ -125,41 +220,73 @@ function initLoginPage() {
             });
 
             if (!response.ok) {
-                alert("通信中にエラーが発生しました。しばらくしてから再度お試しください。");
+                setFormDisabled(false);
+                await showCustomModal({
+                    title: '通信エラー',
+                    type: 'error',
+                    bodyHtml: '<p style="margin:0;">通信中にエラーが発生しました。しばらくしてから再度お試しください。</p>',
+                    confirmText: '閉じる'
+                });
                 return;
             }
 
             const result = await response.json();
+            setFormDisabled(false);
 
             switch (result.status) {
                 case "MAINTENANCE":
-                    alert(result.message);
+                    await showCustomModal({
+                        title: 'メンテナンスのお知らせ',
+                        type: 'error',
+                        bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || '現在メンテナンス中です。')}</p>`,
+                        confirmText: 'OK'
+                    });
                     window.location.href = 'maintenance.html';
                     break;
                 case "AUTH_ERROR":
                 case "LOGIN_FAILED":
-                    alert(result.message);
+                    await showCustomModal({
+                        title: 'ログインエラー',
+                        type: 'error',
+                        bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'IDまたはパスワードが正しくありません。')}</p>`,
+                        confirmText: '閉じる'
+                    });
                     idInput.value = "";
                     passInput.value = "";
                     idInput.focus();
                     break;
                 case "SUCCESS":
                     if (!result.data) {
-                        alert("ログインは成功しましたが、ユーザーデータが取得できませんでした。");
+                        await showCustomModal({
+                            title: 'お知らせ',
+                            type: 'error',
+                            bodyHtml: '<p style="margin:0;">ログインは成功しましたが、ユーザーデータが取得できませんでした。</p>',
+                            confirmText: '閉じる'
+                        });
                         return;
                     }
                     saveSessionData(result.data);
                     window.location.href = result.data.first_password_flag ? 'first-password.html' : 'main.html';
                     break;
                 default:
-                    alert(result.message);
+                    await showCustomModal({
+                        title: 'お知らせ',
+                        type: 'error',
+                        bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'ログインに失敗しました。')}</p>`,
+                        confirmText: '閉じる'
+                    });
                     break;
             }
         } catch (error) {
-            alert("通信中にエラーが発生しました。しばらくしてから再度お試しください。");
+            setFormDisabled(false);
+            await showCustomModal({
+                title: '通信エラー',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">通信中にエラーが発生しました。しばらくしてから再度お試しください。</p>',
+                confirmText: '閉じる'
+            });
         } finally {
-            if (loading) loading.style.display = 'none';
-            [idInput, passInput, loginBtn, goTopBtn].forEach(el => { if (el) el.disabled = false; });
+            setFormDisabled(false);
         }
     });
 }
@@ -167,12 +294,16 @@ function initLoginPage() {
 /* ==========================================================================
    初回パスワード変更ページ (first-password.html)
    ========================================================================== */
-function initFirstPasswordPage() {
+async function initFirstPasswordPage() {
     const id = sessionStorage.getItem('id');
     const token = sessionStorage.getItem('token');
 
     if (!id || !token) {
-        clearSessionAndRedirect('ログインしてください。');
+        await clearSessionAndRedirect('ログインが確認できませんでした。再度ログインしてください。', {
+            title: 'ログインが必要です',
+            type: 'error',
+            confirmText: 'ログイン画面へ'
+        });
         return;
     }
 
@@ -181,19 +312,28 @@ function initFirstPasswordPage() {
     const submitBtn = document.getElementById('submitButton');
     const loading = document.getElementById('loading');
 
+    const setFormDisabled = (disabled) => {
+        if (loading) loading.style.display = disabled ? 'block' : 'none';
+        passInput.disabled = disabled;
+        submitBtn.disabled = disabled;
+    };
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
         const rawNewPassword = passInput.value.trim();
         if (rawNewPassword.length < MIN_PASSWORD_LENGTH) {
-            alert(`新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上で設定してください。`);
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: `<p style="margin:0;">新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上で設定してください。</p>`,
+                confirmText: '閉じる'
+            });
             passInput.focus();
             return;
         }
 
-        if (loading) loading.style.display = 'block';
-        passInput.disabled = true;
-        submitBtn.disabled = true;
+        setFormDisabled(true);
 
         try {
             // 送信前にフロント側でSHA-256ハッシュ化
@@ -213,32 +353,56 @@ function initFirstPasswordPage() {
             });
 
             if (!response.ok) {
-                clearSessionAndRedirect(`サーバー通信エラー(${response.status}): 再度ログインしてください。`);
+                setFormDisabled(false);
+                await clearSessionAndRedirect(`サーバー通信エラー(${response.status}): 再度ログインしてください。`, {
+                    title: '通信エラー',
+                    type: 'error',
+                    confirmText: 'ログイン画面へ'
+                });
                 return;
             }
 
             const result = await response.json();
+            setFormDisabled(false);
 
             switch (result.status) {
                 case "TOKEN_ERROR":
                 case "ID_ERROR":
                 case "ID_NOT_FOUND":
-                    clearSessionAndRedirect(result.message);
+                    await clearSessionAndRedirect(result.message || 'セッションの有効期限が切れました。再度ログインしてください。', {
+                        title: '認証エラー',
+                        type: 'error',
+                        confirmText: 'ログイン画面へ'
+                    });
                     break;
                 case "SUCCESS":
-                    alert(result.message);
+                    await showCustomModal({
+                        title: 'パスワード設定完了',
+                        type: 'success',
+                        bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || '新しいパスワードを設定しました。')}</p>`,
+                        confirmText: 'OK'
+                    });
                     window.location.href = 'main.html';
                     break;
                 default:
-                    alert(result.message);
+                    await showCustomModal({
+                        title: 'お知らせ',
+                        type: 'error',
+                        bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'パスワードの設定に失敗しました。')}</p>`,
+                        confirmText: '閉じる'
+                    });
                     break;
             }
         } catch (error) {
-            alert('通信エラーが発生しました。ネットワーク接続を確認してください。');
+            setFormDisabled(false);
+            await showCustomModal({
+                title: '通信エラー',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">通信エラーが発生しました。ネットワーク接続を確認してください。</p>',
+                confirmText: '閉じる'
+            });
         } finally {
-            if (loading) loading.style.display = 'none';
-            passInput.disabled = false;
-            submitBtn.disabled = false;
+            setFormDisabled(false);
         }
     });
 }
