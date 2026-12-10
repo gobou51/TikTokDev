@@ -24,6 +24,17 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 
 /**
+ * 文字列をSHA-256（16進数小文字）へハッシュ化（通信時の平文送信防止）
+ */
+async function hashPasswordClient_(plainPassword) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(plainPassword);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
  * APIレスポンスデータを sessionStorage へ安全に保存（配列はJSON化してカンマ崩れを防止）
  */
 function saveSessionData(dataObj) {
@@ -87,9 +98,9 @@ function initLoginPage() {
         event.preventDefault();
 
         const userID = idInput.value.trim();
-        const passWord = passInput.value.trim();
+        const rawPassWord = passInput.value.trim();
 
-        if (!userID || !passWord) {
+        if (!userID || !rawPassWord) {
             alert('TikTokIDとパスワードを入力してください。');
             (!userID ? idInput : passInput).focus();
             return;
@@ -99,7 +110,14 @@ function initLoginPage() {
         [idInput, passInput, loginBtn, goTopBtn].forEach(el => { if (el) el.disabled = true; });
 
         try {
-            const params = new URLSearchParams({ userID, passWord, valueFlag: "1" });
+            // 送信前にフロント側でSHA-256ハッシュ化
+            const hashedPassWord = await hashPasswordClient_(rawPassWord);
+
+            const params = new URLSearchParams({
+                userID,
+                passWord: hashedPassWord,
+                valueFlag: "1"
+            });
             const response = await fetch(API_URL, {
                 method: "POST",
                 headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -166,8 +184,8 @@ function initFirstPasswordPage() {
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
 
-        const newPassword = passInput.value.trim();
-        if (newPassword.length < MIN_PASSWORD_LENGTH) {
+        const rawNewPassword = passInput.value.trim();
+        if (rawNewPassword.length < MIN_PASSWORD_LENGTH) {
             alert(`新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上で設定してください。`);
             passInput.focus();
             return;
@@ -178,9 +196,12 @@ function initFirstPasswordPage() {
         submitBtn.disabled = true;
 
         try {
+            // 送信前にフロント側でSHA-256ハッシュ化
+            const hashedNewPassword = await hashPasswordClient_(rawNewPassword);
+
             const params = new URLSearchParams({
                 id,
-                passWord: newPassword,
+                passWord: hashedNewPassword,
                 token,
                 valueFlag: "9"
             });

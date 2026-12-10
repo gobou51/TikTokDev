@@ -55,6 +55,17 @@ document.addEventListener('DOMContentLoaded', () => {
 /* ==========================================================================
    共通ユーティリティ・API通信
    ========================================================================== */
+/**
+ * 文字列をSHA-256（16進数小文字）へハッシュ化（通信時の平文送信防止）
+ */
+async function hashPasswordClient_(plainPassword) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(plainPassword);
+    const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+    const hashArray = Array.from(new Uint8Array(hashBuffer));
+    return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
 function getUserDataFromSession() {
     const userData = {};
     SESSION_STORAGE_KEYS.forEach(key => {
@@ -396,9 +407,12 @@ function initChangePasswordPage() {
         }
 
         const userData = getUserDataFromSession();
+        // 送信前にフロント側でSHA-256ハッシュ化
+        const hashedNewPass = await hashPasswordClient_(newPass);
+
         const result = await postToGas({
             id: userData.id,
-            passWord: newPass,
+            passWord: hashedNewPass,
             token: userData.token,
             valueFlag: VALUE_FLAG.CHANGE_PASS
         });
