@@ -86,30 +86,6 @@ body {
     margin-bottom: 24px;
 }
 
-.brand-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 14px;
-    border-radius: 999px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    box-shadow: var(--shadow-sm);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.08em;
-    color: var(--primary);
-    margin-bottom: 14px;
-}
-
-.brand-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, var(--primary), var(--accent));
-    box-shadow: 0 0 0 3px var(--primary-soft);
-}
-
 .pop-h1 {
     margin: 0;
     font-size: clamp(1.85rem, 5vw, 2.35rem);
@@ -121,9 +97,9 @@ body {
 
 .portal-subtitle {
     margin: 10px auto 0;
-    max-width: 380px;
     font-size: 0.9rem;
     color: var(--text-muted);
+    text-wrap: balance;
 }
 
 .public-footer {
