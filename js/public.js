@@ -9,6 +9,8 @@ const ARRAY_STORAGE_KEYS = ['medal', 'benefitslist', 'pointusageistory', 'messag
 const MIN_PASSWORD_LENGTH = 8;
 
 document.addEventListener('DOMContentLoaded', async () => {
+    setupPasswordToggles_();
+
     // 1. トップページ (index.html) の初期化
     if (document.getElementById('mainNavigation')) {
         initIndexPage();
@@ -22,6 +24,24 @@ document.addEventListener('DOMContentLoaded', async () => {
         await initFirstPasswordPage();
     }
 });
+
+/**
+ * パスワード表示・非表示トグルボタンの共通初期化
+ */
+function setupPasswordToggles_() {
+    document.querySelectorAll('.password-toggle').forEach(btn => {
+        const targetId = btn.getAttribute('data-target');
+        const input = targetId ? document.getElementById(targetId) : null;
+        if (!input) return;
+
+        btn.addEventListener('click', () => {
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            btn.classList.toggle('is-visible', isHidden);
+            btn.setAttribute('aria-label', isHidden ? 'パスワードを隠す' : 'パスワードを表示');
+        });
+    });
+}
 
 /**
  * 文字列をSHA-256（16進数小文字）へハッシュ化（通信時の平文送信防止）
@@ -177,6 +197,7 @@ function initLoginPage() {
     const setFormDisabled = (disabled) => {
         if (loading) loading.style.display = disabled ? 'block' : 'none';
         [idInput, passInput, loginBtn, goTopBtn].forEach(el => { if (el) el.disabled = disabled; });
+        document.querySelectorAll('.password-toggle').forEach(btn => { btn.disabled = disabled; });
     };
 
     if (goTopBtn) {
@@ -195,7 +216,7 @@ function initLoginPage() {
             await showCustomModal({
                 title: '入力確認',
                 type: 'error',
-                bodyHtml: '<p style="margin:0;">TikTokIDとパスワードを入力してください。</p>',
+                bodyHtml: '<p style="margin:0;">TikTok IDとパスワードを入力してください。</p>',
                 confirmText: '閉じる'
             });
             (!userID ? idInput : passInput).focus();
@@ -311,11 +332,24 @@ async function initFirstPasswordPage() {
     const passInput = document.getElementById('passwordInput');
     const submitBtn = document.getElementById('submitButton');
     const loading = document.getElementById('loading');
+    const ruleHint = document.getElementById('firstPassRuleHint');
+
+    if (ruleHint && passInput) {
+        passInput.addEventListener('input', () => {
+            const len = passInput.value.trim().length;
+            const isValid = len >= MIN_PASSWORD_LENGTH;
+            ruleHint.classList.toggle('is-valid', isValid);
+            ruleHint.textContent = isValid
+                ? `✓ 条件を満たしています（${len}文字）`
+                : `※パスワードは${MIN_PASSWORD_LENGTH}文字以上で設定してください（現在 ${len}文字）`;
+        });
+    }
 
     const setFormDisabled = (disabled) => {
         if (loading) loading.style.display = disabled ? 'block' : 'none';
         passInput.disabled = disabled;
         submitBtn.disabled = disabled;
+        document.querySelectorAll('.password-toggle').forEach(btn => { btn.disabled = disabled; });
     };
 
     form.addEventListener('submit', async (event) => {

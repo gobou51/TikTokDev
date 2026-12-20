@@ -5,23 +5,35 @@
     <title>リスナーページ｜メッセージ</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
     <main class="site-main">
         <div id="commonHeader"></div>
-        <section id="messageSection" aria-labelledby="messageHeading">
+        <section id="messageSection" class="content-card" aria-labelledby="messageHeading">
             <div class="section-header-row">
-                <h2 id="messageHeading" class="section-title">メッセージ</h2>
+                <div>
+                    <h2 id="messageHeading" class="section-title">メッセージ</h2>
+                    <p class="section-subtitle">各メッセージをタップすると本文を確認できます。</p>
+                </div>
+                <span id="messageCountBadge" class="count-pill" style="display: none;"></span>
             </div>
-            <table id="messagelist">
-                <tr>
-                    <th>日付</th>
-                    <th>カテゴリ</th>
-                    <th>タイトル</th>
-                    <th>削除</th>
-                </tr>
-            </table>
+            <div class="table-container">
+                <table id="messagelist" class="data-table responsive-table message-table">
+                    <thead>
+                        <tr>
+                            <th>日付</th>
+                            <th>カテゴリ</th>
+                            <th>タイトル</th>
+                            <th>操作</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </section>
     </main>
     <script src="js/app.js" defer></script>

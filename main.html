@@ -2,14 +2,96 @@
 <html lang="ja">
 <head>
     <meta charset="UTF-8">
-    <title>リスナーページ｜トップ</title>
+    <title>リスナーページ｜ホーム</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
     <main class="site-main">
         <div id="commonHeader"></div>
+
+        <section id="homeDashboard" class="home-dashboard" aria-label="ホームダッシュボード">
+            <!-- クイックアクション -->
+            <div class="home-quick-grid">
+                <a href="use-point.html" class="quick-card quick-card-primary">
+                    <div class="quick-card-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                    </div>
+                    <div class="quick-card-body">
+                        <div class="quick-card-title">ポイントを利用する</div>
+                        <div class="quick-card-sub" id="homeBenefitsSummary">特典を確認して交換</div>
+                    </div>
+                    <span class="quick-card-arrow" aria-hidden="true">›</span>
+                </a>
+                <a href="message.html" class="quick-card">
+                    <div class="quick-card-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                    </div>
+                    <div class="quick-card-body">
+                        <div class="quick-card-title">メッセージ</div>
+                        <div class="quick-card-sub" id="homeMessagesSummary">受信箱を確認</div>
+                    </div>
+                    <span class="quick-card-arrow" aria-hidden="true">›</span>
+                </a>
+                <a href="used-points.html" class="quick-card">
+                    <div class="quick-card-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    </div>
+                    <div class="quick-card-body">
+                        <div class="quick-card-title">利用履歴</div>
+                        <div class="quick-card-sub" id="homeHistorySummary">過去の応募・交換状況</div>
+                    </div>
+                    <span class="quick-card-arrow" aria-hidden="true">›</span>
+                </a>
+            </div>
+
+            <!-- 2カラム概要（最新メッセージ＆最近の履歴） -->
+            <div class="home-panels-grid">
+                <article class="content-card home-panel">
+                    <div class="section-header-row compact">
+                        <h2 class="section-title">
+                            <span class="section-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+                            </span>
+                            最新のメッセージ
+                        </h2>
+                        <a href="message.html" class="section-link">すべて見る →</a>
+                    </div>
+                    <div id="homeRecentMessages" class="home-list"></div>
+                </article>
+
+                <article class="content-card home-panel">
+                    <div class="section-header-row compact">
+                        <h2 class="section-title">
+                            <span class="section-icon" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            </span>
+                            最近の利用履歴
+                        </h2>
+                        <a href="used-points.html" class="section-link">すべて見る →</a>
+                    </div>
+                    <div id="homeRecentHistory" class="home-list"></div>
+                </article>
+            </div>
+
+            <!-- 利用可能な特典ピックアップ -->
+            <article class="content-card home-panel">
+                <div class="section-header-row compact">
+                    <h2 class="section-title">
+                        <span class="section-icon" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>
+                        </span>
+                        利用可能な特典ピックアップ
+                    </h2>
+                    <a href="use-point.html" class="section-link">特典一覧へ →</a>
+                </div>
+                <div id="homeFeaturedBenefits" class="benefit-preview-grid"></div>
+            </article>
+        </section>
     </main>
     <script src="js/app.js" defer></script>
 </body>

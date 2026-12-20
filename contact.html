@@ -5,21 +5,31 @@
     <title>リスナーページ｜お問い合わせ</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
     <main class="site-main">
         <div id="commonHeader"></div>
-        <section id="contactModule" aria-labelledby="contactModuleHeading">
+        <section id="contactModule" class="content-card" aria-labelledby="contactModuleHeading">
             <div class="section-header-row">
-                <h2 id="contactModuleHeading" class="section-title">お問い合わせ</h2>
+                <div>
+                    <h2 id="contactModuleHeading" class="section-title">お問い合わせ</h2>
+                    <p class="section-subtitle">ご質問・ご要望・不具合のご報告などがありましたらお気軽にお送りください。</p>
+                </div>
             </div>
             <form id="contactForm">
                 <div class="form-group">
-                    <textarea id="messageInput" name="contact_message" rows="8" placeholder="お問い合わせ内容を入力" required></textarea>
+                    <div class="label-row">
+                        <label for="messageInput">お問い合わせ内容</label>
+                        <span id="contactCharCount" class="char-counter">0 文字</span>
+                    </div>
+                    <textarea id="messageInput" name="contact_message" rows="8" placeholder="お問い合わせ内容を入力してください" required></textarea>
                 </div>
                 <div class="form-actions">
-                    <button id="SubmitButton" class="btn-submit" type="button">送信</button>
+                    <button id="SubmitButton" class="btn-submit" type="button">送信する</button>
                 </div>
             </form>
         </section>

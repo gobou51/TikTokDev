@@ -5,18 +5,24 @@
     <title>リスナーページ｜404 Not Found</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="robots" content="noindex, nofollow">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
     <div class="maintenance-wrapper">
         <div class="maintenance-container">
-            <div class="maintenance-icon" aria-hidden="true">🔍</div>
-            <h1 class="maintenance-title">404 Not Found</h1>
+            <div class="status-badge-pill">ERROR 404</div>
+            <div class="maintenance-icon is-indigo" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            </div>
+            <h1 class="maintenance-title">ページが見つかりません</h1>
             <p class="maintenance-message">
                 お探しのページは見つかりませんでした。<br>
                 URLが変更されたか、削除された可能性があります。
             </p>
-            <a href="index.html" class="btn-submit">ホーム画面へ戻る</a>
+            <a href="index.html" class="btn-submit btn-link-inline">ホーム画面へ戻る</a>
         </div>
     </div>
 </body>

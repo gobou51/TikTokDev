@@ -6,39 +6,63 @@
     <title>リスナーページ｜ログイン</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@800&family=Poppins:wght@700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/public.css">
 </head>
-<body>
-    <main>
-        <h1 class="pop-h1">リスナーページ</h1>
+<body class="page-auth">
+    <main class="public-shell">
+        <header class="portal-header compact">
+            <div class="brand-badge">
+                <span class="brand-dot" aria-hidden="true"></span>
+                <span>LISTENER LOGIN</span>
+            </div>
+            <h1 class="pop-h1">リスナーページ</h1>
+            <p class="portal-subtitle">登録済みのTikTok IDとパスワードでログインしてください</p>
+        </header>
+
         <div class="auth-box">
-            <form id="LoginForm">
+            <form id="LoginForm" novalidate>
                 <div class="form-group">
-                    <label for="TIkTokID" class="form-label">TikTokID：</label>
-                    <input type="text" id="TIkTokID" class="form-input" name="tiktokId" autocomplete="off">
+                    <label for="TIkTokID" class="form-label">TikTok ID</label>
+                    <div class="input-wrapper">
+                        <span class="input-prefix" aria-hidden="true">@</span>
+                        <input type="text" id="TIkTokID" class="form-input has-prefix" name="tiktokId" autocomplete="username" placeholder="TikTok IDを入力">
+                    </div>
                 </div>
                 <div class="form-group">
-                    <label for="Password" class="form-label">パスワード：</label>
-                    <input type="password" id="Password" class="form-input" name="password" autocomplete="off">
+                    <label for="Password" class="form-label">パスワード</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="Password" class="form-input has-toggle" name="password" autocomplete="current-password" placeholder="パスワードを入力">
+                        <button type="button" class="password-toggle" data-target="Password" aria-label="パスワードを表示">
+                            <svg class="icon-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                            <svg class="icon-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><line x1="1" y1="1" x2="23" y2="23"/></svg>
+                        </button>
+                    </div>
                 </div>
-                <div class="form-actions">
-                    <button type="submit" id="LoginButton" class="btn">ログイン</button>
+                <div class="form-actions stacked">
+                    <button type="submit" id="LoginButton" class="btn btn-primary-full">ログイン</button>
                     <button type="button" id="GoTopButton" class="btn btn-secondary">トップへ戻る</button>
                 </div>
             </form>
         </div>
-        <section class="announcement-section">
-            <h3 class="announcement-title">お知らせ</h3>
+
+        <section class="announcement-section" aria-labelledby="announcementHeading">
+            <h2 id="announcementHeading" class="announcement-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+                お知らせ
+            </h2>
             <p class="alert-text">
                 現在お知らせはありません。
             </p>
         </section>
-        <div id="loading">
+    </main>
+
+    <div id="loading" role="status" aria-live="polite">
+        <div class="loading-card">
             <div class="spinner"></div>
             <p>ログイン中...</p>
         </div>
-    </main>
+    </div>
     <script src="js/public.js" defer></script>
 </body>
 </html>

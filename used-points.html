@@ -5,22 +5,34 @@
     <title>リスナーページ｜ポイント利用履歴</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
     <main class="site-main">
         <div id="commonHeader"></div>
-        <section id="usePointSection" aria-labelledby="usePointHeading">
+        <section id="usePointSection" class="content-card" aria-labelledby="usePointHeading">
             <div class="section-header-row">
-                <h2 id="usePointHeading" class="section-title">ポイント利用履歴</h2>
+                <div>
+                    <h2 id="usePointHeading" class="section-title">ポイント利用履歴</h2>
+                    <p class="section-subtitle">これまでに利用・応募した特典のステータスを確認できます。</p>
+                </div>
+                <span id="historyCountBadge" class="count-pill" style="display: none;"></span>
             </div>
-            <table id="pointuselist">
-                <tr>
-                    <th>利用日</th>
-                    <th>項目名</th>
-                    <th>状態</th>
-                </tr>
-            </table>
+            <div class="table-container">
+                <table id="pointuselist" class="data-table responsive-table">
+                    <thead>
+                        <tr>
+                            <th>利用日</th>
+                            <th>項目名</th>
+                            <th>状態</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
         </section>
     </main>
     <script src="js/app.js" defer></script>

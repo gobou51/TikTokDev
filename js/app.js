@@ -3,7 +3,6 @@ const API_URL = "https://script.google.com/macros/s/AKfycbw5YDWhpOCvtgwlRo-Ki1Xv
 const VALUE_FLAG = {
     CONTACT: "2",
     CHANGE_PASS: "3",
-    CHANGE_NAME: "4",
     USE_POINT: "5",
     USED_POINT_LIST: "6",
     DELETE_MESSAGE: "7",
@@ -21,12 +20,42 @@ const MIN_PASSWORD_LENGTH = 8;
 
 // ナビゲーション定義（追加・変更はここだけで全画面に反映）
 const NAV_ITEMS = [
-    { id: 'goToContactPageButton',    label: 'お問い合わせ',     href: 'contact.html' },
-    { id: 'goToChangeNamePageButton', label: '名前変更',         href: 'change-name.html' },
-    { id: 'goToChangePassPageButton', label: 'パスワード変更',   href: 'change-password.html' },
-    { id: 'goToMessagesPageButton',   label: 'メッセージ',       href: 'message.html' },
-    { id: 'goToUsePointPageButton',   label: 'ポイント利用',     href: 'use-point.html' },
-    { id: 'goToUsedPointsPageButton', label: 'ポイント利用履歴', href: 'used-points.html' }
+    {
+        id: 'goToHomePageButton',
+        label: 'ホーム',
+        href: 'main.html',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>'
+    },
+    {
+        id: 'goToUsePointPageButton',
+        label: 'ポイント利用',
+        href: 'use-point.html',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 12 20 22 4 22 4 12"/><rect x="2" y="7" width="20" height="5"/><line x1="12" y1="22" x2="12" y2="7"/><path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z"/><path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z"/></svg>'
+    },
+    {
+        id: 'goToUsedPointsPageButton',
+        label: '利用履歴',
+        href: 'used-points.html',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>'
+    },
+    {
+        id: 'goToMessagesPageButton',
+        label: 'メッセージ',
+        href: 'message.html',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>'
+    },
+    {
+        id: 'goToChangePassPageButton',
+        label: 'パスワード',
+        href: 'change-password.html',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>'
+    },
+    {
+        id: 'goToContactPageButton',
+        label: 'お問い合わせ',
+        href: 'contact.html',
+        icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+    }
 ];
 
 document.addEventListener('DOMContentLoaded', async () => {
@@ -46,10 +75,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     renderCommonLayout();
     updateUserDisplay(userData);
     setupCommonEventListeners();
+    setupPasswordToggles_();
 
     // 各ページ固有機能の自動初期化
+    if (document.getElementById('homeDashboard')) initHomePage();
     if (document.getElementById('contactForm')) initContactPage();
-    if (document.getElementById('changeNameForm')) initChangeNamePage();
     if (document.getElementById('changePasswordForm')) initChangePasswordPage();
     if (document.getElementById('usePointForm')) initUsePointPage();
     if (document.getElementById('pointuselist')) initUsedPointsPage();
@@ -57,11 +87,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 });
 
 /* ==========================================================================
-   共通ユーティリティ・API通信
+   共通ユーティリティ・データパーサー・API通信
    ========================================================================== */
-/**
- * 文字列をSHA-256（16進数小文字）へハッシュ化（通信時の平文送信防止）
- */
 async function hashPasswordClient_(plainPassword) {
     const encoder = new TextEncoder();
     const data = encoder.encode(plainPassword);
@@ -93,9 +120,6 @@ function saveSessionData(dataObj) {
     });
 }
 
-/**
- * sessionStorage から配列データを安全に取得（JSON形式・旧カンマ区切り両対応）
- */
 function getArrayFromSession(key) {
     const raw = sessionStorage.getItem(key);
     if (!raw) return [];
@@ -108,11 +132,63 @@ function getArrayFromSession(key) {
     return raw.split(',').map(item => item.trim()).filter(item => item !== '');
 }
 
+function parseBenefitItems_() {
+    const rawBenefits = getArrayFromSession('benefitslist');
+    if (rawBenefits.length === 0) return [];
+    if (Array.isArray(rawBenefits[0])) return rawBenefits;
+    return Array.from(
+        { length: Math.floor(rawBenefits.length / 6) },
+        (_, i) => rawBenefits.slice(i * 6, i * 6 + 6)
+    );
+}
+
+function parsePointHistory_() {
+    const flatHistory = getArrayFromSession('pointusageistory');
+    const rows = [];
+    for (let i = 0; i < flatHistory.length; i += 3) {
+        if (flatHistory.slice(i, i + 3).length === 3) {
+            rows.push(flatHistory.slice(i, i + 3));
+        }
+    }
+    return rows;
+}
+
+function parseMessages_() {
+    const flatMessages = getArrayFromSession('messagelist');
+    const messages = [];
+    for (let i = 0; i < flatMessages.length; i += 5) {
+        if (flatMessages.slice(i, i + 5).length === 5) {
+            messages.push(flatMessages.slice(i, i + 5));
+        }
+    }
+    return messages;
+}
+
+function parseNumericValue_(val) {
+    if (val === undefined || val === null || val === '') return NaN;
+    const cleaned = String(val).replace(/,/g, '').replace(/[^0-9.-]/g, '');
+    return cleaned === '' ? NaN : Number(cleaned);
+}
+
+function setupPasswordToggles_() {
+    document.querySelectorAll('.password-toggle').forEach(btn => {
+        const targetId = btn.getAttribute('data-target');
+        const input = targetId ? document.getElementById(targetId) : null;
+        if (!input) return;
+
+        btn.addEventListener('click', () => {
+            const isHidden = input.type === 'password';
+            input.type = isHidden ? 'text' : 'password';
+            btn.classList.toggle('is-visible', isHidden);
+            btn.setAttribute('aria-label', isHidden ? 'パスワードを隠す' : 'パスワードを表示');
+        });
+    });
+}
+
 function setLoading(isLoading) {
     const loading = document.getElementById('loading');
     if (loading) loading.style.display = isLoading ? 'block' : 'none';
 
-    // ローディング中はメッセージ一覧のクリック・ホバー反応も一括無効化
     const messageTable = document.getElementById('messagelist');
     if (messageTable) {
         messageTable.style.pointerEvents = isLoading ? 'none' : '';
@@ -123,15 +199,14 @@ function setLoading(isLoading) {
         const navItem = NAV_ITEMS.find(item => item.id === el.id);
         if (navItem && navItem.href === currentFile) {
             el.disabled = true; // 現在ページのナビボタンは常に無効
+        } else if (el.dataset.permanentlyDisabled === 'true') {
+            el.disabled = true;
         } else {
             el.disabled = isLoading;
         }
     });
 }
 
-/**
- * 独自モーダルを表示してからセッションを破棄し、ログイン画面へ遷移する
- */
 async function redirectToLogin(alertMessage, options = {}) {
     SESSION_STORAGE_KEYS.forEach(key => sessionStorage.removeItem(key));
     if (alertMessage) {
@@ -145,9 +220,6 @@ async function redirectToLogin(alertMessage, options = {}) {
     window.location.href = 'login.html';
 }
 
-/**
- * GAS API 共通POSTヘルパー
- */
 async function postToGas(payloadObj) {
     setLoading(true);
     try {
@@ -212,45 +284,95 @@ async function postToGas(payloadObj) {
 function renderCommonLayout() {
     const headerContainer = document.getElementById('commonHeader');
     const currentFile = window.location.pathname.split('/').pop() || 'main.html';
+    const messageCount = parseMessages_().length;
 
     if (headerContainer) {
         const navHtml = NAV_ITEMS.map(item => {
             const isCurrent = currentFile === item.href;
-            return `<li><button type="button" class="action-button${isCurrent ? ' active' : ''}" id="${item.id}"${isCurrent ? ' disabled aria-current="page"' : ''}>${item.label}</button></li>`;
+            const badgeHtml = (item.id === 'goToMessagesPageButton' && messageCount > 0)
+                ? `<span class="nav-badge" aria-label="${messageCount}件">${messageCount > 99 ? '99+' : messageCount}</span>`
+                : '';
+            return `
+                <li>
+                    <button type="button" class="action-button${isCurrent ? ' active' : ''}" id="${item.id}"${isCurrent ? ' disabled aria-current="page"' : ''}>
+                        ${item.icon}
+                        <span>${item.label}</span>
+                        ${badgeHtml}
+                    </button>
+                </li>
+            `;
         }).join('');
 
         headerContainer.innerHTML = `
+            <div class="button-container">
+                <button type="button" id="refreshButton" class="btn-topbar" title="最新データに更新">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                    <span class="btn-label">更新</span>
+                </button>
+                <button type="button" id="LogoutButton" class="btn-topbar btn-topbar-danger" title="ログアウト">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                    <span class="btn-label">ログアウト</span>
+                </button>
+            </div>
+
             <section id="userStatusArea" aria-labelledby="userStatusHeading">
-                <h2 id="userStatusHeading" class="section-title visually-hidden">ユーザーステータス</h2>
-                <div class="button-container">
-                    <button type="button" id="refreshButton" class="btn-secondary">
-                        <span class="icon-refresh"></span> 更新
-                    </button>
-                    <button type="button" id="LogoutButton">
-                        <span class="icon-power"></span>ログアウト
-                    </button>
+                <h2 id="userStatusHeading" class="visually-hidden">ユーザーステータス</h2>
+
+                <div class="status-hero">
+                    <div class="profile-block">
+                        <div class="profile-avatar" id="UserAvatar" aria-hidden="true">U</div>
+                        <div class="profile-meta">
+                            <div class="profile-name-row">
+                                <p class="profile-name" id="UserName"></p>
+                                <span class="rank-pill" id="RankBadge">
+                                    <span>ランク</span>
+                                    <span id="Rank"></span>
+                                </span>
+                            </div>
+                            <p class="profile-handle">TikTok ID：<span id="TIkTokID"></span></p>
+                        </div>
+                    </div>
+
+                    <div class="points-hero-card" id="PointCard">
+                        <span class="points-hero-label">残りポイント</span>
+                        <div class="points-hero-value-row">
+                            <span class="points-hero-value" id="Point"></span>
+                            <span class="points-hero-unit">pt</span>
+                        </div>
+                    </div>
                 </div>
-                <div class="user-identification">
-                    <p class="status-item">名前：<span id="UserName"></span></p>
-                    <p class="status-item">TIkTokID：<span id="TIkTokID"></span></p>
+
+                <div class="status-kpi-grid">
+                    <p class="status-item">
+                        <span class="status-label">総EXP</span>
+                        <span class="status-value" id="ExperiencePoints"></span>
+                    </p>
+                    <p class="status-item">
+                        <span class="status-label">次のランクまで</span>
+                        <span class="status-value" id="NextRank"></span>
+                    </p>
+                    <p class="status-item">
+                        <span class="status-label">総コイン数</span>
+                        <span class="status-value" id="Coin"></span>
+                    </p>
+                    <p class="status-item">
+                        <span class="status-label">総いいね数</span>
+                        <span class="status-value" id="Like"></span>
+                    </p>
+                    <p class="status-item">
+                        <span class="status-label">ボーナスEXP</span>
+                        <span class="status-value" id="Bonus"></span>
+                    </p>
                 </div>
-                <div class="status-grid">
-                    <p class="status-item">ランク：<span id="Rank"></span></p>
-                    <p class="status-item">総EXP：<span id="ExperiencePoints"></span></p>
-                    <p class="status-item">次のランクまで：<span id="NextRank"></span></p>
-                </div>
-                <div class="status-grid">
-                    <p class="status-item">総コイン数：<span id="Coin"></span></p>
-                    <p class="status-item">総いいね数：<span id="Like"></span></p>
-                    <p class="status-item">ボーナスEXP：<span id="Bonus"></span></p>
-                </div>
-                <div class="status-grid">
-                    <p class="status-item">残りポイント：<span id="Point"></span></p>
-                </div>
+
                 <div id="MedalCollection" class="medal-area">
-                    <h3 class="subsection-title">獲得メダル</h3>
+                    <div class="medal-area-header">
+                        <h3 class="subsection-title">獲得メダル</h3>
+                    </div>
+                    <div id="MedalList" class="medal-list"></div>
                 </div>
             </section>
+
             <nav id="userActions" aria-label="ユーザー操作メニュー">
                 <h2 class="visually-hidden">操作メニュー</h2>
                 <ul class="action-list">${navHtml}</ul>
@@ -261,7 +383,9 @@ function renderCommonLayout() {
     if (!document.getElementById('loading')) {
         const loadingDiv = document.createElement('div');
         loadingDiv.id = 'loading';
-        loadingDiv.innerHTML = `<div class="spinner"></div><p>処理中...</p>`;
+        loadingDiv.setAttribute('role', 'status');
+        loadingDiv.setAttribute('aria-live', 'polite');
+        loadingDiv.innerHTML = `<div class="loading-card"><div class="spinner"></div><p>処理中...</p></div>`;
         document.body.appendChild(loadingDiv);
     }
 }
@@ -275,47 +399,96 @@ function updateUserDisplay(userData) {
     const setStatusItem = (id, val) => {
         const el = document.getElementById(id);
         if (!el) return;
-        if (el.parentElement && el.parentElement.classList.contains('status-item')) {
-            el.parentElement.style.display = val ? 'block' : 'none';
+        const container = el.closest('.status-item');
+        if (container) {
+            container.style.display = val ? 'flex' : 'none';
         }
         el.textContent = val || '';
     };
 
     setText('UserName', userData.name);
     setText('TIkTokID', userData.tiktokid);
-    setStatusItem('Coin', userData.coin);
-    setStatusItem('Like', userData.like);
-    setStatusItem('Rank', userData.rank);
-    setStatusItem('Bonus', userData.bonus);
-    setStatusItem('Point', userData.points);
+
+    const avatarEl = document.getElementById('UserAvatar');
+    if (avatarEl) {
+        const trimmedName = String(userData.name || userData.tiktokid || 'U').trim();
+        avatarEl.textContent = trimmedName ? Array.from(trimmedName)[0].toUpperCase() : 'U';
+    }
+
+    // ランク表示＆特別ランク ★ スタイル
+    const rankEl = document.getElementById('Rank');
+    const rankBadge = document.getElementById('RankBadge');
+    if (rankEl && rankBadge) {
+        if (userData.rank) {
+            rankEl.textContent = userData.rank;
+            rankBadge.style.display = 'inline-flex';
+            rankBadge.classList.toggle('is-star', userData.rank === '★');
+        } else {
+            rankBadge.style.display = 'none';
+        }
+    }
+
+    // 残りポイント
+    const pointEl = document.getElementById('Point');
+    const pointCard = document.getElementById('PointCard');
+    if (pointEl && pointCard) {
+        if (userData.points !== null && userData.points !== undefined && userData.points !== '') {
+            pointEl.textContent = userData.points;
+            pointCard.style.display = 'flex';
+        } else {
+            pointCard.style.display = 'none';
+        }
+    }
+
     setStatusItem('ExperiencePoints', userData.exp);
     setStatusItem('NextRank', userData.nextrank);
-
-    const rankEl = document.getElementById('Rank');
-    if (rankEl && userData.rank === '★') {
-        rankEl.style.color = '#ffd700';
-    }
+    setStatusItem('Coin', userData.coin);
+    setStatusItem('Like', userData.like);
+    setStatusItem('Bonus', userData.bonus);
 
     // メダル描画
     const medalContainer = document.getElementById('MedalCollection');
-    if (medalContainer) {
-        medalContainer.querySelectorAll('.dynamic-medal').forEach(el => el.remove());
+    const medalList = document.getElementById('MedalList');
+    if (medalContainer && medalList) {
+        medalList.innerHTML = '';
         const medalUrls = getArrayFromSession('medal');
 
         if (medalUrls.length > 0) {
             medalUrls.forEach(url => {
+                const chip = document.createElement('div');
+                chip.className = 'medal-chip';
                 const img = document.createElement('img');
                 img.src = url;
-                img.width = 40;
-                img.height = 40;
+                img.width = 36;
+                img.height = 36;
                 img.alt = '獲得メダル';
+                img.loading = 'lazy';
                 img.classList.add('dynamic-medal');
-                medalContainer.appendChild(img);
+                chip.appendChild(img);
+                medalList.appendChild(chip);
             });
             medalContainer.style.display = 'block';
         } else {
             medalContainer.style.display = 'none';
         }
+    }
+}
+
+function updateMessageNavBadge_() {
+    const msgBtn = document.getElementById('goToMessagesPageButton');
+    if (!msgBtn) return;
+    const count = parseMessages_().length;
+    let badge = msgBtn.querySelector('.nav-badge');
+    if (count > 0) {
+        if (!badge) {
+            badge = document.createElement('span');
+            badge.className = 'nav-badge';
+            msgBtn.appendChild(badge);
+        }
+        badge.textContent = count > 99 ? '99+' : String(count);
+        badge.setAttribute('aria-label', `${count}件`);
+    } else if (badge) {
+        badge.remove();
     }
 }
 
@@ -362,165 +535,6 @@ function setupCommonEventListeners() {
 }
 
 /* ==========================================================================
-1. お問い合わせ (contact.html)
-   ========================================================================== */
-function initContactPage() {
-    const messageInput = document.getElementById('messageInput');
-    const submitBtn = document.getElementById('SubmitButton');
-
-    submitBtn.addEventListener('click', async () => {
-        const content = messageInput.value.trim();
-        if (!content) {
-            await showCustomModal({
-                title: '入力確認',
-                type: 'error',
-                bodyHtml: '<p style="margin:0;">内容を入力してください。</p>',
-                confirmText: '閉じる'
-            });
-            messageInput.focus();
-            return;
-        }
-
-        const userData = getUserDataFromSession();
-        const result = await postToGas({
-            userName: userData.name,
-            id: userData.id,
-            main: content,
-            token: userData.token,
-            valueFlag: VALUE_FLAG.CONTACT
-        });
-
-        if (!result) return;
-        const isSuccess = result.status === "SUCCESS";
-        if (isSuccess) {
-            messageInput.value = "";
-        }
-        await showCustomModal({
-            title: isSuccess ? '送信完了' : 'お知らせ',
-            type: isSuccess ? 'success' : 'error',
-            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || (isSuccess ? 'お問い合わせを送信しました。' : '送信に失敗しました。'))}</p>`,
-            confirmText: 'OK'
-        });
-    });
-}
-
-/* ==========================================================================
-2. 名前変更 (change-name.html)
-   ========================================================================== */
-function initChangeNamePage() {
-    const form = document.getElementById('changeNameForm');
-    const nameInput = document.getElementById('newNameInput');
-    if (!form || !nameInput) return;
-
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const newName = nameInput.value.trim();
-        if (!newName) {
-            await showCustomModal({
-                title: '入力確認',
-                type: 'error',
-                bodyHtml: '<p style="margin:0;">新しい名前を入力してください。</p>',
-                confirmText: '閉じる'
-            });
-            nameInput.focus();
-            return;
-        }
-
-        const userData = getUserDataFromSession();
-        const result = await postToGas({
-            id: userData.id,
-            name: newName,
-            token: userData.token,
-            valueFlag: VALUE_FLAG.CHANGE_NAME
-        });
-
-        if (!result) return;
-        const isSuccess = result.status === "SUCCESS";
-        if (isSuccess) {
-            sessionStorage.setItem('name', result.name);
-        }
-        await showCustomModal({
-            title: isSuccess ? '名前変更完了' : 'お知らせ',
-            type: isSuccess ? 'success' : 'error',
-            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || (isSuccess ? '名前を変更しました。' : '名前の変更に失敗しました。'))}</p>`,
-            confirmText: 'OK'
-        });
-        if (isSuccess) {
-            window.location.reload();
-        }
-    });
-}
-
-/* ==========================================================================
-3. パスワード変更 (change-password.html)
-   ========================================================================== */
-function initChangePasswordPage() {
-    const form = document.getElementById('changePasswordForm');
-    const newPassInput = document.getElementById('newPassInput');
-    const confirmInput = document.getElementById('confirmNewPass');
-    if (!form || !newPassInput || !confirmInput) return;
-
-    form.addEventListener('submit', async (e) => {
-        e.preventDefault();
-
-        const newPass = newPassInput.value;
-        const confirmPass = confirmInput.value;
-
-        if (newPass.length < MIN_PASSWORD_LENGTH) {
-            await showCustomModal({
-                title: '入力確認',
-                type: 'error',
-                bodyHtml: `<p style="margin:0;">新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上にしてください。</p>`,
-                confirmText: '閉じる'
-            });
-            newPassInput.focus();
-            return;
-        }
-        if (newPass !== confirmPass) {
-            await showCustomModal({
-                title: '入力確認',
-                type: 'error',
-                bodyHtml: '<p style="margin:0;">新しいパスワードと確認用のパスワードが一致しません。</p>',
-                confirmText: '閉じる'
-            });
-            confirmInput.value = "";
-            confirmInput.focus();
-            return;
-        }
-
-        const userData = getUserDataFromSession();
-        const hashedNewPass = await hashPasswordClient_(newPass);
-
-        const result = await postToGas({
-            id: userData.id,
-            passWord: hashedNewPass,
-            token: userData.token,
-            valueFlag: VALUE_FLAG.CHANGE_PASS
-        });
-
-        if (!result) return;
-        if (result.status === "SUCCESS") {
-            await redirectToLogin(
-                result.message || 'パスワードを変更しました。新しいパスワードで再度ログインしてください。',
-                {
-                    title: 'パスワード変更完了',
-                    type: 'success',
-                    confirmText: 'ログイン画面へ'
-                }
-            );
-        } else {
-            await showCustomModal({
-                title: 'お知らせ',
-                type: 'error',
-                bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'パスワードの変更に失敗しました。')}</p>`,
-                confirmText: '閉じる'
-            });
-        }
-    });
-}
-
-/* ==========================================================================
    独自モーダルヘルパー（確認・結果通知）
    ========================================================================== */
 function showCustomModal({
@@ -553,7 +567,7 @@ function showCustomModal({
 
         overlay.innerHTML = `
             <div class="${boxClass}">
-                <div class="custom-modal-header${headerClass}">${title}</div>
+                <div class="custom-modal-header${headerClass}">${escapeHtml_(title)}</div>
                 <div class="custom-modal-body">${bodyHtml}</div>
                 <div class="custom-modal-footer">
                     ${cancelBtnHtml}
@@ -598,33 +612,322 @@ function escapeHtml_(str) {
 }
 
 /* ==========================================================================
-4. ポイント利用 (use-point.html)
+0. ホームダッシュボード (main.html)
+   ========================================================================== */
+function initHomePage() {
+    const userData = getUserDataFromSession();
+    const messages = parseMessages_();
+    const history = parsePointHistory_();
+    const benefits = parseBenefitItems_().filter(
+        item => item[0] && item[1] && item[2] !== undefined && !isNaN(Number(item[2]))
+    );
+    const currentPoints = parseNumericValue_(userData.points);
+
+    // クイックカードのサブテキスト更新
+    const benefitsSummary = document.getElementById('homeBenefitsSummary');
+    if (benefitsSummary) {
+        benefitsSummary.textContent = benefits.length > 0
+            ? `現在 ${benefits.length} 件の特典が利用可能`
+            : '現在利用可能な特典はありません';
+    }
+    const messagesSummary = document.getElementById('homeMessagesSummary');
+    if (messagesSummary) {
+        messagesSummary.textContent = messages.length > 0
+            ? `${messages.length} 件のメッセージが届いています`
+            : '新しいメッセージはありません';
+    }
+    const historySummary = document.getElementById('homeHistorySummary');
+    if (historySummary) {
+        historySummary.textContent = history.length > 0
+            ? `直近 ${history.length} 件の履歴を確認`
+            : '利用履歴はまだありません';
+    }
+
+    // 1. 最新メッセージ（最大3件）
+    const recentMessagesEl = document.getElementById('homeRecentMessages');
+    if (recentMessagesEl) {
+        if (messages.length === 0) {
+            recentMessagesEl.innerHTML = '<div class="home-empty-state">現在、新しいメッセージはありません。</div>';
+        } else {
+            const sentReadIds = new Set();
+            recentMessagesEl.innerHTML = '';
+            messages.slice(0, 3).forEach(([msgId, date, category, title, content]) => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = 'home-list-item is-clickable';
+                btn.innerHTML = `
+                    <div class="home-item-main">
+                        <div class="home-item-title">${escapeHtml_(title || '（無題）')}</div>
+                        <div class="home-item-meta">
+                            <span>${escapeHtml_(date || '')}</span>
+                            ${category ? `<span class="category-badge">${escapeHtml_(category)}</span>` : ''}
+                        </div>
+                    </div>
+                    <span class="quick-card-arrow" aria-hidden="true">›</span>
+                `;
+                btn.addEventListener('click', () => {
+                    if (!sentReadIds.has(String(msgId))) {
+                        sentReadIds.add(String(msgId));
+                        fetch(API_URL, {
+                            method: "POST",
+                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                            body: new URLSearchParams({
+                                userName: userData.name,
+                                id: userData.id,
+                                rowNumber: msgId,
+                                token: userData.token,
+                                valueFlag: VALUE_FLAG.READ_MESSAGE
+                            })
+                        }).catch(() => {});
+                    }
+                    showCustomModal({
+                        title: title || 'メッセージ詳細',
+                        bodyHtml: `
+                            <div class="modal-summary-card">
+                                <div class="modal-summary-row">
+                                    <span class="modal-summary-label">日付</span>
+                                    <span class="modal-summary-value">${escapeHtml_(String(date || ''))}</span>
+                                </div>
+                                <div class="modal-summary-row">
+                                    <span class="modal-summary-label">カテゴリ</span>
+                                    <span class="modal-summary-value">${escapeHtml_(String(category || ''))}</span>
+                                </div>
+                            </div>
+                            <div class="modal-message-body">${escapeHtml_(String(content || ''))}</div>
+                        `,
+                        confirmText: '閉じる',
+                        wide: true
+                    });
+                });
+                recentMessagesEl.appendChild(btn);
+            });
+        }
+    }
+
+    // 2. 最近の利用履歴（最大3件）
+    const recentHistoryEl = document.getElementById('homeRecentHistory');
+    if (recentHistoryEl) {
+        if (history.length === 0) {
+            recentHistoryEl.innerHTML = '<div class="home-empty-state">ポイント利用履歴はまだありません。</div>';
+        } else {
+            recentHistoryEl.innerHTML = '';
+            history.slice(0, 3).forEach(([date, name, status]) => {
+                const statusText = String(status || '').trim();
+                const row = document.createElement('div');
+                row.className = 'home-list-item';
+                row.innerHTML = `
+                    <div class="home-item-main">
+                        <div class="home-item-title">${escapeHtml_(name || '')}</div>
+                        <div class="home-item-meta"><span>${escapeHtml_(date || '')}</span></div>
+                    </div>
+                    ${statusText ? `<span class="status-badge status-${escapeHtml_(statusText)}">${escapeHtml_(statusText)}</span>` : ''}
+                `;
+                recentHistoryEl.appendChild(row);
+            });
+        }
+    }
+
+    // 3. 利用可能な特典ピックアップ（最大4件）
+    const featuredBenefitsEl = document.getElementById('homeFeaturedBenefits');
+    if (featuredBenefitsEl) {
+        if (benefits.length === 0) {
+            featuredBenefitsEl.innerHTML = '<div class="home-empty-state">現在、利用可能な特典はありません。</div>';
+        } else {
+            featuredBenefitsEl.innerHTML = '';
+            benefits.slice(0, 4).forEach(item => {
+                const itemId = String(item[0]);
+                const title = String(item[1]);
+                const cost = Number(item[2]);
+                const desc = item[3] ? String(item[3]) : '';
+                const remaining = item[5] !== undefined ? String(item[5]).trim() : '';
+
+                let statusBadgeHtml = '';
+                if (remaining !== '') {
+                    statusBadgeHtml = `<span class="benefit-tag is-limited">残り ${escapeHtml_(remaining)} 枠</span>`;
+                } else if (!isNaN(currentPoints)) {
+                    statusBadgeHtml = currentPoints >= cost
+                        ? '<span class="benefit-tag is-available">交換可能</span>'
+                        : '<span class="benefit-tag is-shortage">ポイント不足</span>';
+                }
+
+                const card = document.createElement('a');
+                card.className = 'benefit-card';
+                card.href = `use-point.html?item=${encodeURIComponent(itemId)}`;
+                card.innerHTML = `
+                    <div>
+                        <div class="benefit-card-top">
+                            <h3 class="benefit-card-title">${escapeHtml_(title)}</h3>
+                        </div>
+                        ${desc ? `<p class="benefit-card-desc">${escapeHtml_(desc)}</p>` : ''}
+                    </div>
+                    <div class="benefit-card-footer">
+                        <span class="benefit-cost">${cost.toLocaleString()} pt</span>
+                        ${statusBadgeHtml}
+                    </div>
+                `;
+                featuredBenefitsEl.appendChild(card);
+            });
+        }
+    }
+}
+
+/* ==========================================================================
+1. お問い合わせ (contact.html)
+   ========================================================================== */
+function initContactPage() {
+    const messageInput = document.getElementById('messageInput');
+    const submitBtn = document.getElementById('SubmitButton');
+    const charCounter = document.getElementById('contactCharCount');
+
+    const updateCount = () => {
+        if (charCounter) {
+            charCounter.textContent = `${messageInput.value.length.toLocaleString()} 文字`;
+        }
+    };
+    messageInput.addEventListener('input', updateCount);
+    updateCount();
+
+    submitBtn.addEventListener('click', async () => {
+        const content = messageInput.value.trim();
+        if (!content) {
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">内容を入力してください。</p>',
+                confirmText: '閉じる'
+            });
+            messageInput.focus();
+            return;
+        }
+
+        const userData = getUserDataFromSession();
+        const result = await postToGas({
+            userName: userData.name,
+            id: userData.id,
+            main: content,
+            token: userData.token,
+            valueFlag: VALUE_FLAG.CONTACT
+        });
+
+        if (!result) return;
+        const isSuccess = result.status === "SUCCESS";
+        if (isSuccess) {
+            messageInput.value = "";
+            updateCount();
+        }
+        await showCustomModal({
+            title: isSuccess ? '送信完了' : 'お知らせ',
+            type: isSuccess ? 'success' : 'error',
+            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || (isSuccess ? 'お問い合わせを送信しました。' : '送信に失敗しました。'))}</p>`,
+            confirmText: 'OK'
+        });
+    });
+}
+
+/* ==========================================================================
+2. パスワード変更 (change-password.html)
+   ========================================================================== */
+function initChangePasswordPage() {
+    const form = document.getElementById('changePasswordForm');
+    const newPassInput = document.getElementById('newPassInput');
+    const confirmInput = document.getElementById('confirmNewPass');
+    const checkLenEl = document.getElementById('checkPassLength');
+    const checkMatchEl = document.getElementById('checkPassMatch');
+    if (!form || !newPassInput || !confirmInput) return;
+
+    const updateChecklist = () => {
+        const p1 = newPassInput.value;
+        const p2 = confirmInput.value;
+        if (checkLenEl) checkLenEl.classList.toggle('is-passed', p1.length >= MIN_PASSWORD_LENGTH);
+        if (checkMatchEl) checkMatchEl.classList.toggle('is-passed', p1.length > 0 && p1 === p2);
+    };
+    newPassInput.addEventListener('input', updateChecklist);
+    confirmInput.addEventListener('input', updateChecklist);
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const newPass = newPassInput.value;
+        const confirmPass = confirmInput.value;
+
+        if (newPass.length < MIN_PASSWORD_LENGTH) {
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: `<p style="margin:0;">新しいパスワードは${MIN_PASSWORD_LENGTH}文字以上にしてください。</p>`,
+                confirmText: '閉じる'
+            });
+            newPassInput.focus();
+            return;
+        }
+        if (newPass !== confirmPass) {
+            await showCustomModal({
+                title: '入力確認',
+                type: 'error',
+                bodyHtml: '<p style="margin:0;">新しいパスワードと確認用のパスワードが一致しません。</p>',
+                confirmText: '閉じる'
+            });
+            confirmInput.value = "";
+            updateChecklist();
+            confirmInput.focus();
+            return;
+        }
+
+        const userData = getUserDataFromSession();
+        const hashedNewPass = await hashPasswordClient_(newPass);
+
+        const result = await postToGas({
+            id: userData.id,
+            passWord: hashedNewPass,
+            token: userData.token,
+            valueFlag: VALUE_FLAG.CHANGE_PASS
+        });
+
+        if (!result) return;
+        if (result.status === "SUCCESS") {
+            await redirectToLogin(
+                result.message || 'パスワードを変更しました。新しいパスワードで再度ログインしてください。',
+                {
+                    title: 'パスワード変更完了',
+                    type: 'success',
+                    confirmText: 'ログイン画面へ'
+                }
+            );
+        } else {
+            await showCustomModal({
+                title: 'お知らせ',
+                type: 'error',
+                bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'パスワードの変更に失敗しました。')}</p>`,
+                confirmText: '閉じる'
+            });
+        }
+    });
+}
+
+/* ==========================================================================
+3. ポイント利用 (use-point.html)
    ========================================================================== */
 function initUsePointPage() {
     const selectEl = document.getElementById('usePointList');
     const descEl = document.getElementById('whatIsThis');
     const noticeEl = document.getElementById('notice');
     const submitBtn = document.getElementById('SubmitButton');
-
-    // 残枠表示用の要素を詳細エリアの先頭に自動生成（HTML変更不要）
     const detailsArea = document.getElementById('itemDetailsArea');
+    const metaBar = document.getElementById('itemMetaBar');
+    const costEl = document.getElementById('selectedItemCost');
+    const afterPointsEl = document.getElementById('selectedAfterPoints');
+    const emptyHintEl = document.getElementById('itemEmptyHint');
+
     let remainingEl = document.getElementById('remainingSlots');
     if (!remainingEl && detailsArea) {
         remainingEl = document.createElement('div');
         remainingEl.id = 'remainingSlots';
         remainingEl.className = 'item-remaining';
         remainingEl.style.display = 'none';
-        remainingEl.style.fontWeight = 'bold';
-        remainingEl.style.color = '#d9534f';
-        remainingEl.style.marginBottom = '8px';
-        detailsArea.insertBefore(remainingEl, detailsArea.firstChild);
+        detailsArea.insertBefore(remainingEl, descEl);
     }
 
-    const rawBenefits = getArrayFromSession('benefitslist');
-    // 6要素配列（残枠付き）・旧5要素配列のどちらでも正しく扱えるように正規化
-    const benefitItems = Array.isArray(rawBenefits[0])
-        ? rawBenefits
-        : Array.from({ length: Math.floor(rawBenefits.length / 6) }, (_, i) => rawBenefits.slice(i * 6, i * 6 + 6));
+    const benefitItems = parseBenefitItems_();
 
     while (selectEl.options.length > 1) {
         selectEl.remove(1);
@@ -635,10 +938,11 @@ function initUsePointPage() {
             if (item[0] && item[1] && item[2] !== undefined && !isNaN(Number(item[2]))) {
                 const option = document.createElement('option');
                 const remaining = item[5] !== undefined ? String(item[5]).trim() : '';
+                const cost = Number(item[2]);
                 option.value = `${item[0]},${item[2]}`;
                 option.textContent = remaining !== ''
-                    ? `${item[1]}（残り ${remaining} 枠）`
-                    : item[1];
+                    ? `${item[1]}（${cost.toLocaleString()} pt・残り ${remaining} 枠）`
+                    : `${item[1]}（${cost.toLocaleString()} pt）`;
                 selectEl.appendChild(option);
             }
         });
@@ -649,9 +953,10 @@ function initUsePointPage() {
         option.disabled = true;
         selectEl.appendChild(option);
         selectEl.disabled = true;
+        selectEl.dataset.permanentlyDisabled = 'true';
     }
 
-    selectEl.addEventListener('change', (event) => {
+    const updateDetailsView = (selectedValue) => {
         if (remainingEl) {
             remainingEl.textContent = "";
             remainingEl.style.display = 'none';
@@ -659,18 +964,62 @@ function initUsePointPage() {
         descEl.textContent = "";
         noticeEl.textContent = "";
 
-        const selectedId = event.target.value.split(',')[0];
-        const found = benefitItems.find(item => String(item[0]) === String(selectedId));
-        if (found) {
-            const remaining = found[5] !== undefined ? String(found[5]).trim() : '';
-            if (remainingEl && remaining !== '') {
-                remainingEl.textContent = `※先着特典：残りあと ${remaining} 枠`;
-                remainingEl.style.display = 'block';
-            }
-            descEl.textContent = found[3] ? String(found[3]) : "詳細情報が不足しています。";
-            noticeEl.textContent = found[4] ? String(found[4]) : "";
+        const selectedId = String(selectedValue || '').split(',')[0];
+        const found = benefitItems.find(item => String(item[0]) === selectedId);
+
+        if (!found) {
+            if (detailsArea) detailsArea.classList.add('is-empty');
+            if (metaBar) metaBar.style.display = 'none';
+            if (emptyHintEl) emptyHintEl.style.display = 'block';
+            return;
         }
+
+        if (detailsArea) detailsArea.classList.remove('is-empty');
+        if (emptyHintEl) emptyHintEl.style.display = 'none';
+
+        const cost = Number(found[2]);
+        const userData = getUserDataFromSession();
+        const currentPoints = parseNumericValue_(userData.points);
+        const afterPoints = !isNaN(currentPoints) ? currentPoints - cost : null;
+
+        if (metaBar && costEl && afterPointsEl) {
+            metaBar.style.display = 'grid';
+            costEl.textContent = `${cost.toLocaleString()} pt`;
+            if (afterPoints !== null) {
+                afterPointsEl.textContent = afterPoints < 0
+                    ? `${afterPoints.toLocaleString()} pt（ポイント不足）`
+                    : `${afterPoints.toLocaleString()} pt`;
+                afterPointsEl.classList.toggle('is-negative', afterPoints < 0);
+            } else {
+                afterPointsEl.textContent = '-';
+                afterPointsEl.classList.remove('is-negative');
+            }
+        }
+
+        const remaining = found[5] !== undefined ? String(found[5]).trim() : '';
+        if (remainingEl && remaining !== '') {
+            remainingEl.textContent = `先着特典：残りあと ${remaining} 枠`;
+            remainingEl.style.display = 'inline-flex';
+        }
+        descEl.textContent = found[3] ? String(found[3]) : "詳細情報が不足しています。";
+        noticeEl.textContent = found[4] ? String(found[4]) : "";
+    };
+
+    selectEl.addEventListener('change', (event) => {
+        updateDetailsView(event.target.value);
     });
+
+    // ホーム画面の特典カードから ?item=ID で遷移してきた場合は自動選択
+    const preselectId = new URLSearchParams(window.location.search).get('item');
+    if (preselectId) {
+        const matchedOption = Array.from(selectEl.options).find(
+            opt => opt.value.split(',')[0] === preselectId
+        );
+        if (matchedOption) {
+            selectEl.value = matchedOption.value;
+            updateDetailsView(matchedOption.value);
+        }
+    }
 
     submitBtn.addEventListener('click', async () => {
         const selectedValue = selectEl.value;
@@ -692,7 +1041,7 @@ function initUsePointPage() {
         const remaining = (foundItem && foundItem[5] !== undefined) ? String(foundItem[5]).trim() : '';
 
         const userData = getUserDataFromSession();
-        const currentPoints = Number(String(userData.points ?? '0').replace(/,/g, ''));
+        const currentPoints = parseNumericValue_(userData.points);
         const afterPoints = !isNaN(currentPoints) ? currentPoints - cost : null;
 
         const remainingRowHtml = remaining !== ''
@@ -789,97 +1138,125 @@ function initUsePointPage() {
 }
 
 /* ==========================================================================
-5. ポイント利用履歴 (used-points.html)
+4. ポイント利用履歴 (used-points.html)
    ========================================================================== */
 function initUsedPointsPage() {
     const table = document.getElementById('pointuselist');
     if (!table) return;
 
-    const flatHistory = getArrayFromSession('pointusageistory');
-    const rows = [];
-    for (let i = 0; i < flatHistory.length; i += 3) {
-        if (flatHistory.slice(i, i + 3).length === 3) {
-            rows.push(flatHistory.slice(i, i + 3));
-        }
-    }
+    const tbody = table.tBodies[0] || table.createTBody();
+    const countBadge = document.getElementById('historyCountBadge');
+    const rows = parsePointHistory_();
 
-    while (table.rows.length > 1) {
-        table.deleteRow(1);
+    tbody.innerHTML = '';
+
+    if (countBadge) {
+        if (rows.length > 0) {
+            countBadge.textContent = `${rows.length} 件`;
+            countBadge.style.display = 'inline-flex';
+        } else {
+            countBadge.style.display = 'none';
+        }
     }
 
     if (rows.length > 0) {
         rows.forEach(([date, name, status]) => {
-            const tr = table.insertRow(-1);
-            tr.insertCell(0).textContent = date || '';
-            tr.insertCell(1).textContent = name || '';
+            const tr = tbody.insertRow(-1);
+
+            const dateCell = tr.insertCell(0);
+            dateCell.setAttribute('data-label', '利用日');
+            dateCell.textContent = date || '';
+
+            const nameCell = tr.insertCell(1);
+            nameCell.setAttribute('data-label', '項目名');
+            nameCell.textContent = name || '';
+
             const statusCell = tr.insertCell(2);
-            statusCell.textContent = status || '';
-            if (status) statusCell.classList.add(`status-${status.trim()}`);
+            statusCell.setAttribute('data-label', '状態');
+            const trimmedStatus = String(status || '').trim();
+            if (trimmedStatus) {
+                const badge = document.createElement('span');
+                badge.className = `status-badge status-${trimmedStatus}`;
+                badge.textContent = trimmedStatus;
+                statusCell.appendChild(badge);
+            }
         });
     } else {
-        const cell = table.insertRow(-1).insertCell(0);
+        const cell = tbody.insertRow(-1).insertCell(0);
         cell.colSpan = 3;
+        cell.className = 'empty-table-cell';
         cell.textContent = "ポイント利用履歴はありません。";
-        cell.style.padding = "12px";
     }
 }
 
 /* ==========================================================================
-6. メッセージ一覧 (message.html)
+5. メッセージ一覧 (message.html)
    ========================================================================== */
 function initMessagePage() {
     const table = document.getElementById('messagelist');
     if (!table) return;
 
+    const tbody = table.tBodies[0] || table.createTBody();
+    const countBadge = document.getElementById('messageCountBadge');
     const userData = getUserDataFromSession();
     const sentReadIds = new Set();
     let isDeleting = false;
 
-    // ローディング表示中・削除中・モーダル表示中か判定
     const isAppBusy = () => {
         if (isDeleting) return true;
-
         const loading = document.getElementById('loading');
         if (loading && window.getComputedStyle(loading).display !== 'none') {
             return true;
         }
-
         return Boolean(document.getElementById('customAppModal'));
     };
 
-    // 一覧テーブル描画
     const renderMessageTable = () => {
-        const flatMessages = getArrayFromSession('messagelist');
-        const messages = [];
+        const messages = parseMessages_();
+        tbody.innerHTML = '';
+        updateMessageNavBadge_();
 
-        for (let i = 0; i < flatMessages.length; i += 5) {
-            if (flatMessages.slice(i, i + 5).length === 5) {
-                messages.push(flatMessages.slice(i, i + 5));
+        if (countBadge) {
+            if (messages.length > 0) {
+                countBadge.textContent = `${messages.length} 件`;
+                countBadge.style.display = 'inline-flex';
+            } else {
+                countBadge.style.display = 'none';
             }
         }
 
-        while (table.rows.length > 1) {
-            table.deleteRow(1);
-        }
-
         if (messages.length === 0) {
-            const cell = table.insertRow(-1).insertCell(0);
+            const cell = tbody.insertRow(-1).insertCell(0);
             cell.colSpan = 4;
+            cell.className = 'empty-table-cell';
             cell.textContent = "現在、新しいメッセージはありません。";
-            cell.style.padding = "12px";
-            cell.style.textAlign = "center";
             return;
         }
 
         messages.forEach(([msgId, date, category, title, content]) => {
-            const mainRow = table.insertRow(-1);
+            const mainRow = tbody.insertRow(-1);
             mainRow.classList.add('message-header-row');
 
-            mainRow.insertCell(0).textContent = date || '';
-            mainRow.insertCell(1).textContent = category || '';
-            mainRow.insertCell(2).textContent = title || '';
+            const dateCell = mainRow.insertCell(0);
+            dateCell.setAttribute('data-label', '日付');
+            dateCell.textContent = date || '';
 
-            // 削除ボタン（スタイル・ホバー色は main.css の .btn-delete-message に統一）
+            const categoryCell = mainRow.insertCell(1);
+            categoryCell.setAttribute('data-label', 'カテゴリ');
+            if (category) {
+                const catBadge = document.createElement('span');
+                catBadge.className = 'category-badge';
+                catBadge.textContent = category;
+                categoryCell.appendChild(catBadge);
+            }
+
+            const titleCell = mainRow.insertCell(2);
+            titleCell.setAttribute('data-label', 'タイトル');
+            titleCell.className = 'message-title-cell';
+            titleCell.textContent = title || '（無題）';
+
+            const actionCell = mainRow.insertCell(3);
+            actionCell.setAttribute('data-label', '操作');
             const deleteBtn = document.createElement('button');
             deleteBtn.type = 'button';
             deleteBtn.textContent = '削除';
@@ -964,9 +1341,9 @@ function initMessagePage() {
                     table.querySelectorAll('.btn-delete-message').forEach(btn => { btn.disabled = false; });
                 }
             });
-            mainRow.insertCell(3).appendChild(deleteBtn);
+            actionCell.appendChild(deleteBtn);
 
-            // 行全体クリックで本文モーダル表示＆ローディングなしでバックグラウンド既読送信
+            // 行全体クリックで本文モーダル表示＆バックグラウンド既読送信
             mainRow.addEventListener('click', () => {
                 if (isAppBusy()) return;
 

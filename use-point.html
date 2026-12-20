@@ -5,27 +5,48 @@
     <title>リスナーページ｜ポイント利用</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-store">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/main.css">
 </head>
 <body>
     <main class="site-main">
         <div id="commonHeader"></div>
-        <section id="usePointSection" aria-labelledby="usePointHeading">
+        <section id="usePointSection" class="content-card" aria-labelledby="usePointHeading">
             <div class="section-header-row">
-                <h2 id="usePointHeading" class="section-title">ポイント利用</h2>
+                <div>
+                    <h2 id="usePointHeading" class="section-title">ポイント利用</h2>
+                    <p class="section-subtitle">交換したい特典を選択し、内容をご確認のうえお申し込みください。</p>
+                </div>
             </div>
             <form id="usePointForm">
                 <div class="form-group">
+                    <label for="usePointList">利用する特典を選択</label>
                     <select id="usePointList" name="point_item" class="form-control">
                         <option value="選択してください" selected disabled>選択してください</option>
                     </select>
                 </div>
-                <div id="itemDetailsArea">
+
+                <div id="itemDetailsArea" class="item-details-card is-empty">
+                    <div id="itemMetaBar" class="item-meta-bar" style="display: none;">
+                        <div class="item-meta-chip">
+                            <span class="meta-label">必要ポイント</span>
+                            <strong id="selectedItemCost" class="meta-value">-</strong>
+                        </div>
+                        <div class="item-meta-chip">
+                            <span class="meta-label">利用後の残高目安</span>
+                            <strong id="selectedAfterPoints" class="meta-value">-</strong>
+                        </div>
+                    </div>
+                    <div id="remainingSlots" class="item-remaining" style="display: none;"></div>
                     <div id="whatIsThis" class="item-description"></div>
                     <div id="notice" class="item-notice"></div>
+                    <p id="itemEmptyHint" class="item-empty-hint">上のメニューから特典を選ぶと、詳細と注意事項が表示されます。</p>
                 </div>
+
                 <div class="form-actions">
-                    <button type="button" id="SubmitButton" class="btn-submit">利用する</button>
+                    <button type="button" id="SubmitButton" class="btn-submit">この特典を利用する</button>
                 </div>
             </form>
         </section>
