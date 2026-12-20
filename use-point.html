@@ -4,11 +4,14 @@
     <meta charset="UTF-8">
     <title>リスナーページ｜ポイント利用</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" type="image/svg+xml" href="img/favicon.svg">
+    <link rel="apple-touch-icon" sizes="180x180" href="img/apple-touch-icon.png">
+    <meta name="theme-color" content="#4f46e5">
     <meta http-equiv="Cache-Control" content="no-store">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+JP:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="css/main.css">
+    <link rel="stylesheet" href="css/main.css?v=20261220">
 </head>
 <body>
     <main class="site-main">
@@ -39,6 +42,13 @@
                             <strong id="selectedAfterPoints" class="meta-value">-</strong>
                         </div>
                     </div>
+                    <div id="shortageRefreshBox" class="shortage-refresh-box" style="display: none;">
+                        <p class="shortage-refresh-text">ポイントが不足しています。配信中にポイントが増えた場合は最新の残高を取得してください。</p>
+                        <button type="button" id="inlineRefreshPointsBtn" class="btn-inline-refresh">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                            残高を更新
+                        </button>
+                    </div>
                     <div id="remainingSlots" class="item-remaining" style="display: none;"></div>
                     <div id="whatIsThis" class="item-description"></div>
                     <div id="notice" class="item-notice"></div>
@@ -51,6 +61,6 @@
             </form>
         </section>
     </main>
-    <script src="js/app.js" defer></script>
+    <script src="js/app.js?v=20261220" defer></script>
 </body>
 </html>

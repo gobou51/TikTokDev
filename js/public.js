@@ -200,6 +200,9 @@ function initLoginPage() {
         document.querySelectorAll('.password-toggle').forEach(btn => { btn.disabled = disabled; });
     };
 
+    // Systemシートから公開お知らせ＆メンテナンス状態を非同期取得
+    loadPublicAnnouncement_();
+
     if (goTopBtn) {
         goTopBtn.addEventListener('click', () => {
             window.location.href = 'index.html';
@@ -439,4 +442,43 @@ async function initFirstPasswordPage() {
             setFormDisabled(false);
         }
     });
+}
+
+/**
+ * ログイン画面の「お知らせ」とメンテナンス状態をGASから非同期取得して反映
+ */
+async function loadPublicAnnouncement_() {
+    const textEl = document.getElementById('announcementText');
+    if (!textEl) return;
+
+    try {
+        const response = await fetch(API_URL, {
+            method: "POST",
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: new URLSearchParams({ valueFlag: "11" })
+        });
+        if (!response.ok) throw new Error('HTTP error');
+
+        const result = await response.json();
+        const info = (result && result.status === "SUCCESS" && result.data) ? result.data : {};
+        const announcement = String(info.announcement || '').trim();
+        const isMaintenance = Boolean(info.maintenance);
+
+        textEl.classList.remove('is-loading', 'has-notice', 'is-maintenance');
+
+        if (isMaintenance) {
+            textEl.classList.add('is-maintenance');
+            textEl.textContent = announcement
+                ? `【メンテナンス中】\n${announcement}`
+                : '現在メンテナンス中です。作業終了まで今しばらくお待ちください。';
+        } else if (announcement) {
+            textEl.classList.add('has-notice');
+            textEl.textContent = announcement;
+        } else {
+            textEl.textContent = '現在お知らせはありません。';
+        }
+    } catch (_) {
+        textEl.classList.remove('is-loading', 'has-notice', 'is-maintenance');
+        textEl.textContent = '現在お知らせはありません。';
+    }
 }

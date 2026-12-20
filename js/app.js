@@ -7,7 +7,8 @@ const VALUE_FLAG = {
     USED_POINT_LIST: "6",
     DELETE_MESSAGE: "7",
     READ_MESSAGE: "8",
-    RELOAD: "10"
+    RELOAD: "10",
+    LOGOUT: "12"
 };
 
 const SESSION_STORAGE_KEYS = [
@@ -153,15 +154,66 @@ function parsePointHistory_() {
     return rows;
 }
 
+/**
+ * メッセージ一覧を統一オブジェクト配列へ変換（新オブジェクト形式・旧5要素フラット形式両対応）
+ * @return {Array<{id: string, date: string, category: string, title: string, content: string, isRead: boolean}>}
+ */
 function parseMessages_() {
-    const flatMessages = getArrayFromSession('messagelist');
+    const rawMessages = getArrayFromSession('messagelist');
+    if (rawMessages.length === 0) return [];
+
+    // 新形式：オブジェクト配列
+    if (typeof rawMessages[0] === 'object' && rawMessages[0] !== null && !Array.isArray(rawMessages[0])) {
+        return rawMessages.map(m => ({
+            id: String(m.id ?? ''),
+            date: String(m.date ?? ''),
+            category: String(m.category ?? ''),
+            title: String(m.title ?? ''),
+            content: String(m.content ?? ''),
+            isRead: Boolean(m.isRead)
+        }));
+    }
+
+    // 旧形式：5要素フラット配列への後方互換フォールバック
     const messages = [];
-    for (let i = 0; i < flatMessages.length; i += 5) {
-        if (flatMessages.slice(i, i + 5).length === 5) {
-            messages.push(flatMessages.slice(i, i + 5));
+    for (let i = 0; i < rawMessages.length; i += 5) {
+        const chunk = rawMessages.slice(i, i + 5);
+        if (chunk.length === 5) {
+            messages.push({
+                id: String(chunk[0] ?? ''),
+                date: String(chunk[1] ?? ''),
+                category: String(chunk[2] ?? ''),
+                title: String(chunk[3] ?? ''),
+                content: String(chunk[4] ?? ''),
+                isRead: false
+            });
         }
     }
     return messages;
+}
+
+function getUnreadMessageCount_() {
+    return parseMessages_().filter(m => !m.isRead).length;
+}
+
+/**
+ * メッセージ閲覧時に sessionStorage 上でも即座に既読フラグを更新し、ナビバッジを同期
+ */
+function markMessageReadInSession_(msgId) {
+    const messages = parseMessages_();
+    let changed = false;
+    const updated = messages.map(m => {
+        if (String(m.id) === String(msgId) && !m.isRead) {
+            changed = true;
+            return { ...m, isRead: true };
+        }
+        return m;
+    });
+    if (changed) {
+        sessionStorage.setItem('messagelist', JSON.stringify(updated));
+        updateMessageNavBadge_();
+    }
+    return changed;
 }
 
 function parseNumericValue_(val) {
@@ -278,19 +330,70 @@ async function postToGas(payloadObj) {
     }
 }
 
+/**
+ * 共通の最新データ再取得（ヘッダ「更新」ボタン・残高不足時の更新ボタン共通）
+ */
+async function reloadUserData_() {
+    const userData = getUserDataFromSession();
+    const result = await postToGas({
+        id: userData.id,
+        token: userData.token,
+        valueFlag: VALUE_FLAG.RELOAD
+    });
+    if (!result) return;
+
+    if (result.status === "SUCCESS" && result.data) {
+        saveSessionData(result.data);
+        window.location.reload();
+    } else {
+        await showCustomModal({
+            title: 'お知らせ',
+            type: 'error',
+            bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'ユーザーデータが取得できませんでした。')}</p>`,
+            confirmText: '閉じる'
+        });
+    }
+}
+
+/**
+ * サーバー側トークンを無効化してからログアウトする
+ */
+async function performLogout_() {
+    const userData = getUserDataFromSession();
+    if (userData.id && userData.token) {
+        setLoading(true);
+        try {
+            await fetch(API_URL, {
+                method: "POST",
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: new URLSearchParams({
+                    id: userData.id,
+                    token: userData.token,
+                    valueFlag: VALUE_FLAG.LOGOUT
+                })
+            });
+        } catch (_) {
+            // 通信失敗時でもクライアント側のセッション破棄は確実に実行する
+        } finally {
+            setLoading(false);
+        }
+    }
+    await redirectToLogin('');
+}
+
 /* ==========================================================================
    共通レイアウト生成＆ステータス描画
    ========================================================================== */
 function renderCommonLayout() {
     const headerContainer = document.getElementById('commonHeader');
     const currentFile = window.location.pathname.split('/').pop() || 'main.html';
-    const messageCount = parseMessages_().length;
+    const unreadCount = getUnreadMessageCount_();
 
     if (headerContainer) {
         const navHtml = NAV_ITEMS.map(item => {
             const isCurrent = currentFile === item.href;
-            const badgeHtml = (item.id === 'goToMessagesPageButton' && messageCount > 0)
-                ? `<span class="nav-badge" aria-label="${messageCount}件">${messageCount > 99 ? '99+' : messageCount}</span>`
+            const badgeHtml = (item.id === 'goToMessagesPageButton' && unreadCount > 0)
+                ? `<span class="nav-badge" aria-label="未読${unreadCount}件">${unreadCount > 99 ? '99+' : unreadCount}</span>`
                 : '';
             return `
                 <li>
@@ -477,16 +580,16 @@ function updateUserDisplay(userData) {
 function updateMessageNavBadge_() {
     const msgBtn = document.getElementById('goToMessagesPageButton');
     if (!msgBtn) return;
-    const count = parseMessages_().length;
+    const unreadCount = getUnreadMessageCount_();
     let badge = msgBtn.querySelector('.nav-badge');
-    if (count > 0) {
+    if (unreadCount > 0) {
         if (!badge) {
             badge = document.createElement('span');
             badge.className = 'nav-badge';
             msgBtn.appendChild(badge);
         }
-        badge.textContent = count > 99 ? '99+' : String(count);
-        badge.setAttribute('aria-label', `${count}件`);
+        badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        badge.setAttribute('aria-label', `未読${unreadCount}件`);
     } else if (badge) {
         badge.remove();
     }
@@ -497,31 +600,11 @@ function setupCommonEventListeners() {
     const logoutBtn = document.getElementById('LogoutButton');
 
     if (refreshBtn) {
-        refreshBtn.addEventListener('click', async () => {
-            const userData = getUserDataFromSession();
-            const result = await postToGas({
-                id: userData.id,
-                token: userData.token,
-                valueFlag: VALUE_FLAG.RELOAD
-            });
-            if (!result) return;
-
-            if (result.status === "SUCCESS" && result.data) {
-                saveSessionData(result.data);
-                window.location.reload();
-            } else {
-                await showCustomModal({
-                    title: 'お知らせ',
-                    type: 'error',
-                    bodyHtml: `<p style="margin:0; white-space:pre-line;">${escapeHtml_(result.message || 'ユーザーデータが取得できませんでした。')}</p>`,
-                    confirmText: '閉じる'
-                });
-            }
-        });
+        refreshBtn.addEventListener('click', reloadUserData_);
     }
 
     if (logoutBtn) {
-        logoutBtn.addEventListener('click', () => redirectToLogin(''));
+        logoutBtn.addEventListener('click', performLogout_);
     }
 
     NAV_ITEMS.forEach(item => {
@@ -616,25 +699,33 @@ function escapeHtml_(str) {
    ========================================================================== */
 function initHomePage() {
     const userData = getUserDataFromSession();
-    const messages = parseMessages_();
     const history = parsePointHistory_();
     const benefits = parseBenefitItems_().filter(
         item => item[0] && item[1] && item[2] !== undefined && !isNaN(Number(item[2]))
     );
     const currentPoints = parseNumericValue_(userData.points);
+    const sentReadIds = new Set();
 
-    // クイックカードのサブテキスト更新
+    const updateHomeMessageSummary = () => {
+        const messages = parseMessages_();
+        const unreadCount = messages.filter(m => !m.isRead).length;
+        const messagesSummary = document.getElementById('homeMessagesSummary');
+        if (messagesSummary) {
+            if (unreadCount > 0) {
+                messagesSummary.textContent = `未読 ${unreadCount} 件（全 ${messages.length} 件）`;
+            } else if (messages.length > 0) {
+                messagesSummary.textContent = `全 ${messages.length} 件（未読なし）`;
+            } else {
+                messagesSummary.textContent = '新しいメッセージはありません';
+            }
+        }
+    };
+
     const benefitsSummary = document.getElementById('homeBenefitsSummary');
     if (benefitsSummary) {
         benefitsSummary.textContent = benefits.length > 0
             ? `現在 ${benefits.length} 件の特典が利用可能`
             : '現在利用可能な特典はありません';
-    }
-    const messagesSummary = document.getElementById('homeMessagesSummary');
-    if (messagesSummary) {
-        messagesSummary.textContent = messages.length > 0
-            ? `${messages.length} 件のメッセージが届いています`
-            : '新しいメッセージはありません';
     }
     const historySummary = document.getElementById('homeHistorySummary');
     if (historySummary) {
@@ -643,66 +734,79 @@ function initHomePage() {
             : '利用履歴はまだありません';
     }
 
-    // 1. 最新メッセージ（最大3件）
-    const recentMessagesEl = document.getElementById('homeRecentMessages');
-    if (recentMessagesEl) {
+    // 1. 最新メッセージ（最大3件・未読強調＋リアルタイム既読反映）
+    const renderHomeMessages = () => {
+        const messages = parseMessages_();
+        updateHomeMessageSummary();
+        const recentMessagesEl = document.getElementById('homeRecentMessages');
+        if (!recentMessagesEl) return;
+
         if (messages.length === 0) {
             recentMessagesEl.innerHTML = '<div class="home-empty-state">現在、新しいメッセージはありません。</div>';
-        } else {
-            const sentReadIds = new Set();
-            recentMessagesEl.innerHTML = '';
-            messages.slice(0, 3).forEach(([msgId, date, category, title, content]) => {
-                const btn = document.createElement('button');
-                btn.type = 'button';
-                btn.className = 'home-list-item is-clickable';
-                btn.innerHTML = `
-                    <div class="home-item-main">
-                        <div class="home-item-title">${escapeHtml_(title || '（無題）')}</div>
-                        <div class="home-item-meta">
-                            <span>${escapeHtml_(date || '')}</span>
-                            ${category ? `<span class="category-badge">${escapeHtml_(category)}</span>` : ''}
-                        </div>
-                    </div>
-                    <span class="quick-card-arrow" aria-hidden="true">›</span>
-                `;
-                btn.addEventListener('click', () => {
-                    if (!sentReadIds.has(String(msgId))) {
-                        sentReadIds.add(String(msgId));
-                        fetch(API_URL, {
-                            method: "POST",
-                            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                            body: new URLSearchParams({
-                                userName: userData.name,
-                                id: userData.id,
-                                rowNumber: msgId,
-                                token: userData.token,
-                                valueFlag: VALUE_FLAG.READ_MESSAGE
-                            })
-                        }).catch(() => {});
-                    }
-                    showCustomModal({
-                        title: title || 'メッセージ詳細',
-                        bodyHtml: `
-                            <div class="modal-summary-card">
-                                <div class="modal-summary-row">
-                                    <span class="modal-summary-label">日付</span>
-                                    <span class="modal-summary-value">${escapeHtml_(String(date || ''))}</span>
-                                </div>
-                                <div class="modal-summary-row">
-                                    <span class="modal-summary-label">カテゴリ</span>
-                                    <span class="modal-summary-value">${escapeHtml_(String(category || ''))}</span>
-                                </div>
-                            </div>
-                            <div class="modal-message-body">${escapeHtml_(String(content || ''))}</div>
-                        `,
-                        confirmText: '閉じる',
-                        wide: true
-                    });
-                });
-                recentMessagesEl.appendChild(btn);
-            });
+            return;
         }
-    }
+
+        recentMessagesEl.innerHTML = '';
+        messages.slice(0, 3).forEach(msg => {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = `home-list-item is-clickable${msg.isRead ? '' : ' is-unread'}`;
+            btn.innerHTML = `
+                <div class="home-item-main">
+                    <div class="home-item-title">
+                        ${msg.isRead ? '' : '<span class="unread-dot" aria-label="未読"></span>'}
+                        <span>${escapeHtml_(msg.title || '（無題）')}</span>
+                    </div>
+                    <div class="home-item-meta">
+                        <span>${escapeHtml_(msg.date)}</span>
+                        ${msg.category ? `<span class="category-badge">${escapeHtml_(msg.category)}</span>` : ''}
+                        ${msg.isRead ? '' : '<span class="unread-pill">未読</span>'}
+                    </div>
+                </div>
+                <span class="quick-card-arrow" aria-hidden="true">›</span>
+            `;
+            btn.addEventListener('click', () => {
+                if (!msg.isRead && !sentReadIds.has(String(msg.id))) {
+                    sentReadIds.add(String(msg.id));
+                    fetch(API_URL, {
+                        method: "POST",
+                        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                        body: new URLSearchParams({
+                            userName: userData.name,
+                            id: userData.id,
+                            rowNumber: msg.id,
+                            token: userData.token,
+                            valueFlag: VALUE_FLAG.READ_MESSAGE
+                        })
+                    }).catch(() => {});
+                }
+                if (markMessageReadInSession_(msg.id)) {
+                    renderHomeMessages();
+                }
+
+                showCustomModal({
+                    title: msg.title || 'メッセージ詳細',
+                    bodyHtml: `
+                        <div class="modal-summary-card">
+                            <div class="modal-summary-row">
+                                <span class="modal-summary-label">日付</span>
+                                <span class="modal-summary-value">${escapeHtml_(msg.date)}</span>
+                            </div>
+                            <div class="modal-summary-row">
+                                <span class="modal-summary-label">カテゴリ</span>
+                                <span class="modal-summary-value">${escapeHtml_(msg.category)}</span>
+                            </div>
+                        </div>
+                        <div class="modal-message-body">${escapeHtml_(msg.content)}</div>
+                    `,
+                    confirmText: '閉じる',
+                    wide: true
+                });
+            });
+            recentMessagesEl.appendChild(btn);
+        });
+    };
+    renderHomeMessages();
 
     // 2. 最近の利用履歴（最大3件）
     const recentHistoryEl = document.getElementById('homeRecentHistory');
@@ -917,6 +1021,12 @@ function initUsePointPage() {
     const costEl = document.getElementById('selectedItemCost');
     const afterPointsEl = document.getElementById('selectedAfterPoints');
     const emptyHintEl = document.getElementById('itemEmptyHint');
+    const shortageBox = document.getElementById('shortageRefreshBox');
+    const inlineRefreshBtn = document.getElementById('inlineRefreshPointsBtn');
+
+    if (inlineRefreshBtn) {
+        inlineRefreshBtn.addEventListener('click', reloadUserData_);
+    }
 
     let remainingEl = document.getElementById('remainingSlots');
     if (!remainingEl && detailsArea) {
@@ -961,6 +1071,7 @@ function initUsePointPage() {
             remainingEl.textContent = "";
             remainingEl.style.display = 'none';
         }
+        if (shortageBox) shortageBox.style.display = 'none';
         descEl.textContent = "";
         noticeEl.textContent = "";
 
@@ -986,10 +1097,12 @@ function initUsePointPage() {
             metaBar.style.display = 'grid';
             costEl.textContent = `${cost.toLocaleString()} pt`;
             if (afterPoints !== null) {
-                afterPointsEl.textContent = afterPoints < 0
+                const isShortage = afterPoints < 0;
+                afterPointsEl.textContent = isShortage
                     ? `${afterPoints.toLocaleString()} pt（ポイント不足）`
                     : `${afterPoints.toLocaleString()} pt`;
-                afterPointsEl.classList.toggle('is-negative', afterPoints < 0);
+                afterPointsEl.classList.toggle('is-negative', isShortage);
+                if (shortageBox) shortageBox.style.display = isShortage ? 'flex' : 'none';
             } else {
                 afterPointsEl.textContent = '-';
                 afterPointsEl.classList.remove('is-negative');
@@ -1109,6 +1222,9 @@ function initUsePointPage() {
             if (Array.isArray(result.benefitslist)) {
                 sessionStorage.setItem('benefitslist', JSON.stringify(result.benefitslist));
             }
+            if (Array.isArray(result.messagelist)) {
+                sessionStorage.setItem('messagelist', JSON.stringify(result.messagelist));
+            }
         }
 
         // 2. 利用結果モーダル
@@ -1213,12 +1329,15 @@ function initMessagePage() {
 
     const renderMessageTable = () => {
         const messages = parseMessages_();
+        const unreadCount = messages.filter(m => !m.isRead).length;
         tbody.innerHTML = '';
         updateMessageNavBadge_();
 
         if (countBadge) {
             if (messages.length > 0) {
-                countBadge.textContent = `${messages.length} 件`;
+                countBadge.textContent = unreadCount > 0
+                    ? `未読 ${unreadCount} 件 / 全 ${messages.length} 件`
+                    : `全 ${messages.length} 件`;
                 countBadge.style.display = 'inline-flex';
             } else {
                 countBadge.style.display = 'none';
@@ -1233,27 +1352,33 @@ function initMessagePage() {
             return;
         }
 
-        messages.forEach(([msgId, date, category, title, content]) => {
+        messages.forEach(msg => {
             const mainRow = tbody.insertRow(-1);
-            mainRow.classList.add('message-header-row');
+            mainRow.classList.add('message-header-row', msg.isRead ? 'is-read' : 'is-unread');
 
             const dateCell = mainRow.insertCell(0);
             dateCell.setAttribute('data-label', '日付');
-            dateCell.textContent = date || '';
+            dateCell.textContent = msg.date;
 
             const categoryCell = mainRow.insertCell(1);
             categoryCell.setAttribute('data-label', 'カテゴリ');
-            if (category) {
+            if (msg.category) {
                 const catBadge = document.createElement('span');
                 catBadge.className = 'category-badge';
-                catBadge.textContent = category;
+                catBadge.textContent = msg.category;
                 categoryCell.appendChild(catBadge);
             }
 
             const titleCell = mainRow.insertCell(2);
             titleCell.setAttribute('data-label', 'タイトル');
             titleCell.className = 'message-title-cell';
-            titleCell.textContent = title || '（無題）';
+            titleCell.innerHTML = `
+                <span class="message-title-wrap">
+                    ${msg.isRead ? '' : '<span class="unread-dot" aria-label="未読"></span>'}
+                    <span>${escapeHtml_(msg.title || '（無題）')}</span>
+                    ${msg.isRead ? '' : '<span class="unread-pill">未読</span>'}
+                </span>
+            `;
 
             const actionCell = mainRow.insertCell(3);
             actionCell.setAttribute('data-label', '操作');
@@ -1273,15 +1398,15 @@ function initMessagePage() {
                         <div class="modal-summary-card">
                             <div class="modal-summary-row">
                                 <span class="modal-summary-label">日付</span>
-                                <span class="modal-summary-value">${escapeHtml_(String(date || ''))}</span>
+                                <span class="modal-summary-value">${escapeHtml_(msg.date)}</span>
                             </div>
                             <div class="modal-summary-row">
                                 <span class="modal-summary-label">カテゴリ</span>
-                                <span class="modal-summary-value">${escapeHtml_(String(category || ''))}</span>
+                                <span class="modal-summary-value">${escapeHtml_(msg.category)}</span>
                             </div>
                             <div class="modal-summary-row">
                                 <span class="modal-summary-label">タイトル</span>
-                                <span class="modal-summary-value highlight">${escapeHtml_(String(title || '（無題）'))}</span>
+                                <span class="modal-summary-value highlight">${escapeHtml_(msg.title || '（無題）')}</span>
                             </div>
                         </div>
                         <ul class="modal-notes">
@@ -1304,7 +1429,7 @@ function initMessagePage() {
                     const result = await postToGas({
                         userName: userData.name,
                         id: userData.id,
-                        rowNumber: msgId,
+                        rowNumber: msg.id,
                         token: userData.token,
                         valueFlag: VALUE_FLAG.DELETE_MESSAGE
                     });
@@ -1343,39 +1468,43 @@ function initMessagePage() {
             });
             actionCell.appendChild(deleteBtn);
 
-            // 行全体クリックで本文モーダル表示＆バックグラウンド既読送信
+            // 行全体クリックで本文モーダル表示＆バックグラウンド既読送信＆即座に既読UI反映
             mainRow.addEventListener('click', () => {
                 if (isAppBusy()) return;
 
-                if (!sentReadIds.has(String(msgId))) {
-                    sentReadIds.add(String(msgId));
+                if (!msg.isRead && !sentReadIds.has(String(msg.id))) {
+                    sentReadIds.add(String(msg.id));
                     fetch(API_URL, {
                         method: "POST",
                         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
                         body: new URLSearchParams({
                             userName: userData.name,
                             id: userData.id,
-                            rowNumber: msgId,
+                            rowNumber: msg.id,
                             token: userData.token,
                             valueFlag: VALUE_FLAG.READ_MESSAGE
                         })
                     }).catch(() => {});
                 }
 
+                if (markMessageReadInSession_(msg.id)) {
+                    renderMessageTable();
+                }
+
                 showCustomModal({
-                    title: title || 'メッセージ詳細',
+                    title: msg.title || 'メッセージ詳細',
                     bodyHtml: `
                         <div class="modal-summary-card">
                             <div class="modal-summary-row">
                                 <span class="modal-summary-label">日付</span>
-                                <span class="modal-summary-value">${escapeHtml_(String(date || ''))}</span>
+                                <span class="modal-summary-value">${escapeHtml_(msg.date)}</span>
                             </div>
                             <div class="modal-summary-row">
                                 <span class="modal-summary-label">カテゴリ</span>
-                                <span class="modal-summary-value">${escapeHtml_(String(category || ''))}</span>
+                                <span class="modal-summary-value">${escapeHtml_(msg.category)}</span>
                             </div>
                         </div>
-                        <div class="modal-message-body">${escapeHtml_(String(content || ''))}</div>
+                        <div class="modal-message-body">${escapeHtml_(msg.content)}</div>
                     `,
                     confirmText: '閉じる',
                     wide: true

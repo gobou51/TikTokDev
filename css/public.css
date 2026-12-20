@@ -532,7 +532,27 @@ body {
     border: 1px solid var(--border);
     font-size: 0.88rem;
     color: var(--text-secondary);
-    line-height: 1.6;
+    line-height: 1.65;
+    white-space: pre-line;
+    word-break: break-word;
+}
+
+.alert-text.is-loading {
+    color: var(--text-muted);
+}
+
+.alert-text.has-notice {
+    background: var(--primary-soft);
+    border-color: #c7d2fe;
+    color: var(--text-main);
+    font-weight: 500;
+}
+
+.alert-text.is-maintenance {
+    background: #fffbeb;
+    border-color: #fde68a;
+    color: #92400e;
+    font-weight: 600;
 }
 
 /* ==========================================================================
